@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/mushaf_page.dart';
 
-/// Kolom samping yang terkunci presisi pada 15 baris mushaf.
+/// Kolom samping yang terkunci presisi pada 15 baris Mushaf Madinah.
 /// Menampilkan lingkaran nomor ayat + potongan awal kata (Ra'sul Ayat)
 /// tepat sejajar dengan baris tempat ayat tersebut dimulai.
 class RasulAyatRail extends StatelessWidget {
@@ -18,24 +18,25 @@ class RasulAyatRail extends StatelessWidget {
         isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder;
 
     return Container(
-      width: 96,
+      width: 100,
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: border, width: 1.2),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       child: Column(
         children: [
           const Text(
             'رأس الآية',
             style: TextStyle(
-              fontSize: 11,
+              fontFamily: 'UthmanicHafs',
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: AppColors.accentSage,
             ),
           ),
-          Divider(height: 12, thickness: 0.8, color: border),
+          Divider(height: 10, thickness: 0.9, color: border),
           Expanded(
             child: Column(
               children: page.lines.map((line) {
@@ -83,7 +84,8 @@ class RasulAyatRail extends StatelessWidget {
                                     textDirection: TextDirection.rtl,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 10.5,
+                                      fontFamily: 'UthmanicHafs',
+                                      fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),

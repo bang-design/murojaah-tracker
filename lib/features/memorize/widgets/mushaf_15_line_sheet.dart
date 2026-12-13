@@ -27,7 +27,7 @@ class Mushaf15LineSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: paperColor,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor, width: 1.2),
+        border: Border.all(color: borderColor, width: 1.4),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
@@ -36,17 +36,18 @@ class Mushaf15LineSheet extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
         children: [
-          // Header tipis ala Mushaf Madinah
+          // Header klasik Mushaf Madinah (Juz di kiri, Nama Surat di kanan)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Juz ${page.juzNumber}',
+                'الجزء ${page.juzNumber}',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontFamily: 'UthmanicHafs',
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: isDark
                       ? AppColors.darkTextSecondary
@@ -54,75 +55,106 @@ class Mushaf15LineSheet extends StatelessWidget {
                 ),
               ),
               Text(
-                page.surahName,
-                style: TextStyle(
-                  fontSize: 15,
+                '${page.pageNumber}',
+                style: const TextStyle(
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: textColor,
+                  color: AppColors.accentSage,
                 ),
               ),
-              Text(
-                'Hal. ${page.pageNumber}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
+              Flexible(
+                child: Text(
+                  page.surahName,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'UthmanicHafs',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
                 ),
               ),
             ],
           ),
-          Divider(height: 12, thickness: 0.8, color: borderColor),
-          // 15 Baris presisi yang membagi tinggi layar secara merata
-          Expanded(
-            child: Column(
-              children: page.lines.map((line) {
-                final isDimmed = highlightedLine != null &&
-                    highlightedLine != line.lineNumber &&
-                    !line.isHeader;
-                final isFocused = highlightedLine == line.lineNumber;
+          Divider(height: 10, thickness: 0.9, color: borderColor),
 
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: onLineTap != null
-                        ? () => onLineTap!(line.lineNumber)
-                        : null,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: double.infinity,
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      decoration: BoxDecoration(
-                        color: isFocused
-                            ? AppColors.accentSage.withValues(alpha: 0.12)
-                            : line.isHeader
-                                ? AppColors.accentSage.withValues(alpha: 0.06)
-                                : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          line.text.isEmpty ? ' ' : line.text,
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: line.isHeader ? 18 : 22,
-                            fontWeight: line.isHeader
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            height: 1.35,
-                            color: isDimmed
-                                ? textColor.withValues(alpha: 0.25)
-                                : textColor,
+          // 15 Baris presisi Mushaf Madinah (KFGQPC Uthmanic Hafs)
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: AppColors.accentSage.withValues(alpha: 0.28),
+                  width: 0.9,
+                ),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Column(
+                children: page.lines.map((line) {
+                  final isDimmed = highlightedLine != null &&
+                      highlightedLine != line.lineNumber &&
+                      !line.isHeader &&
+                      !line.isBismillah;
+                  final isFocused = highlightedLine == line.lineNumber;
+
+                  return Expanded(
+                    child: GestureDetector(
+                      onTap: onLineTap != null &&
+                              !line.isHeader &&
+                              !line.isBismillah
+                          ? () => onLineTap!(line.lineNumber)
+                          : null,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: double.infinity,
+                        alignment: Alignment.center,
+                        margin: line.isHeader
+                            ? const EdgeInsets.symmetric(vertical: 1.5)
+                            : EdgeInsets.zero,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: isFocused
+                              ? AppColors.accentSage.withValues(alpha: 0.14)
+                              : line.isHeader
+                                  ? AppColors.accentSage.withValues(alpha: 0.09)
+                                  : Colors.transparent,
+                          borderRadius: BorderRadius.circular(7),
+                          border: line.isHeader
+                              ? Border.all(
+                                  color: AppColors.accentSage
+                                      .withValues(alpha: 0.38),
+                                  width: 0.9,
+                                )
+                              : null,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            line.text.isEmpty ? ' ' : line.text,
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'UthmanicHafs',
+                              fontSize: line.isHeader
+                                  ? 18
+                                  : line.isBismillah
+                                      ? 19
+                                      : 23,
+                              fontWeight: line.isHeader
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              height: 1.38,
+                              color: isDimmed
+                                  ? textColor.withValues(alpha: 0.24)
+                                  : textColor,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ),
         ],
