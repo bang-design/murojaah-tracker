@@ -1,0 +1,47 @@
+name: Preview UI di Browser HP (GitHub Pages)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy-web:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Siapkan Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate target web jika belum ada
+        run: |
+          if [ ! -d "web" ]; then
+            flutter create --platforms=web .
+          fi
+
+      - name: Build Flutter Web (Base HREF otomatis sesuai nama repo)
+        run: |
+          REPO_NAME=$(echo "${{ github.repository }}" | cut -d'/' -f2)
+          flutter pub get
+          flutter build web --release --base-href "/$REPO_NAME/"
+
+      - name: Upload artefak GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Deploy ke GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

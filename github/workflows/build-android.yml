@@ -1,0 +1,81 @@
+name: Build Android APK & Play Store AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_aab:
+        description: 'Ikut buat file .aab untuk upload ke Google Play Store?'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Ambil kode dari repositori
+        uses: actions/checkout@v4
+
+      - name: 2. Siapkan Java 17 & Cache Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: 3. Siapkan Flutter SDK Stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: 4. Generate folder native Android & iOS jika belum ada
+        run: |
+          if [ ! -d "android" ] || [ ! -d "ios" ]; then
+            flutter create --org com.murojaah.tracker --project-name murojaah_tracker --platforms=android,ios .
+          fi
+
+      - name: 5. Konfigurasi izin AndroidManifest (Internet & Background Audio)
+        run: |
+          python3 - << 'EOF'
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r") as f:
+              content = f.read()
+          perms = '    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n'
+          if "android.permission.WAKE_LOCK" not in content:
+              content = content.replace("<application", perms + "    <application", 1)
+              with open(path, "w") as f:
+                  f.write(content)
+          EOF
+
+      - name: 6. Unduh dependensi Flutter
+        run: flutter pub get
+
+      - name: 7. Jalankan verifikasi kode
+        run: flutter analyze --no-fatal-infos
+
+      - name: 8. Build APK Release hemat kuota (arm64-v8a)
+        run: flutter build apk --release --split-per-abi
+
+      - name: 9. Build App Bundle (.aab) jika diminta untuk Play Store
+        if: github.event.inputs.build_aab == 'true'
+        run: flutter build appbundle --release
+
+      - name: 10. Simpan APK siap unduh
+        uses: actions/upload-artifact@v4
+        with:
+          name: murojaah-tracker-android-arm64
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          retention-days: 14
+
+      - name: 11. Simpan AAB Play Store (jika dibuat)
+        if: github.event.inputs.build_aab == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: murojaah-tracker-playstore-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 14
