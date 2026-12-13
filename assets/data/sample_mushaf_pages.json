@@ -1,0 +1,433 @@
+[
+  {
+    "pageNumber": 1,
+    "surahName": "سُورَةُ الْفَاتِحَةِ",
+    "surahNameLatin": "Al-Fatihah",
+    "juzNumber": 1,
+    "isRightPage": true,
+    "lines": [
+      {
+        "lineNumber": 1,
+        "text": "سُورَةُ الْفَاتِحَةِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 2,
+        "text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ﴿١﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 1,
+          "snippet": "بِسْمِ اللَّهِ..."
+        }
+      },
+      {
+        "lineNumber": 3,
+        "text": "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ﴿٢﴾ الرَّحْمَٰنِ الرَّحِيمِ ﴿٣﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 2,
+          "snippet": "الْحَمْدُ لِلَّهِ..."
+        }
+      },
+      {
+        "lineNumber": 4,
+        "text": "مَالِكِ يَوْمِ الدِّينِ ﴿٤﴾ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ﴿٥﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 4,
+          "snippet": "مَالِكِ يَوْمِ..."
+        }
+      },
+      {
+        "lineNumber": 5,
+        "text": "اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ﴿٦﴾ صِرَاطَ الَّذِينَ أَنْعَمْتَ",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 6,
+          "snippet": "اهْدِنَا الصِّرَاطَ..."
+        }
+      },
+      {
+        "lineNumber": 6,
+        "text": "عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ ﴿٧﴾",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 7,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 8,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 9,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 10,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 11,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 12,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 13,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 14,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 15,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      }
+    ],
+    "verses": [
+      {
+        "ayah": 1,
+        "arabic": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/001001.mp3"
+      },
+      {
+        "ayah": 2,
+        "arabic": "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/001002.mp3"
+      },
+      {
+        "ayah": 3,
+        "arabic": "الرَّحْمَٰنِ الرَّحِيمِ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/001003.mp3"
+      },
+      {
+        "ayah": 4,
+        "arabic": "مَالِكِ يَوْمِ الدِّينِ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/001004.mp3"
+      },
+      {
+        "ayah": 5,
+        "arabic": "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/001005.mp3"
+      },
+      {
+        "ayah": 6,
+        "arabic": "اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/001006.mp3"
+      },
+      {
+        "ayah": 7,
+        "arabic": "صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/001007.mp3"
+      }
+    ]
+  },
+  {
+    "pageNumber": 2,
+    "surahName": "سُورَةُ الْبَقَرَةِ",
+    "surahNameLatin": "Al-Baqarah",
+    "juzNumber": 1,
+    "isRightPage": false,
+    "lines": [
+      {
+        "lineNumber": 1,
+        "text": "سُورَةُ الْبَقَرَةِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 2,
+        "text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 3,
+        "text": "الم ﴿١﴾ ذَٰلِكَ الْكِتَابُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًى لِّلْمُتَّقِينَ ﴿٢﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 1,
+          "snippet": "الم ﴿١﴾ ذَٰلِكَ..."
+        }
+      },
+      {
+        "lineNumber": 4,
+        "text": "الَّذِينَ يُؤْمِنُونَ بِالْغَيْبِ وَيُقِيمُونَ الصَّلَاةَ وَمِمَّا",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 3,
+          "snippet": "الَّذِينَ يُؤْمِنُونَ..."
+        }
+      },
+      {
+        "lineNumber": 5,
+        "text": "رَزَقْنَاهُمْ يُنفِقُونَ ﴿٣﴾ وَالَّذِينَ يُؤْمِنُونَ بِمَا أُنزِلَ",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 4,
+          "snippet": "وَالَّذِينَ يُؤْمِنُونَ..."
+        }
+      },
+      {
+        "lineNumber": 6,
+        "text": "إِلَيْكَ وَمَا أُنزِلَ مِن قَبْلِكَ وَبِالْآخِرَةِ هُمْ يُوقِنُونَ ﴿٤﴾",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 7,
+        "text": "أُولَٰئِكَ عَلَىٰ هُدًى مِّن رَّبِّهِمْ ۖ وَأُولَٰئِكَ هُمُ الْمُفْلِحُونَ ﴿٥﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 5,
+          "snippet": "أُولَٰئِكَ عَلَىٰ..."
+        }
+      },
+      {
+        "lineNumber": 8,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 9,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 10,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 11,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 12,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 13,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 14,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 15,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      }
+    ],
+    "verses": [
+      {
+        "ayah": 1,
+        "arabic": "الم",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/002001.mp3"
+      },
+      {
+        "ayah": 2,
+        "arabic": "ذَٰلِكَ الْكِتَابُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًى لِّلْمُتَّقِينَ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/002002.mp3"
+      },
+      {
+        "ayah": 3,
+        "arabic": "الَّذِينَ يُؤْمِنُونَ بِالْغَيْبِ وَيُقِيمُونَ الصَّلَاةَ وَمِمَّا رَزَقْنَاهُمْ يُنفِقُونَ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/002003.mp3"
+      },
+      {
+        "ayah": 4,
+        "arabic": "وَالَّذِينَ يُؤْمِنُونَ بِمَا أُنزِلَ إِلَيْكَ وَمَا أُنزِلَ مِن قَبْلِكَ وَبِالْآخِرَةِ هُمْ يُوقِنُونَ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/002004.mp3"
+      },
+      {
+        "ayah": 5,
+        "arabic": "أُولَٰئِكَ عَلَىٰ هُدًى مِّن رَّبِّهِمْ ۖ وَأُولَٰئِكَ هُمُ الْمُفْلِحُونَ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/002005.mp3"
+      }
+    ]
+  },
+  {
+    "pageNumber": 604,
+    "surahName": "سُورَةُ الْإِخْلَاصِ • الْفَلَقِ • النَّاسِ",
+    "surahNameLatin": "Al-Ikhlas, Al-Falaq, An-Nas",
+    "juzNumber": 30,
+    "isRightPage": false,
+    "lines": [
+      {
+        "lineNumber": 1,
+        "text": "سُورَةُ الْإِخْلَاصِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 2,
+        "text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 3,
+        "text": "قُلْ هُوَ اللَّهُ أَحَدٌ ﴿١﴾ اللَّهُ الصَّمَدُ ﴿٢﴾ لَمْ يَلِدْ وَلَمْ يُولَدْ ﴿٣﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 1,
+          "snippet": "قُلْ هُوَ اللَّهُ..."
+        }
+      },
+      {
+        "lineNumber": 4,
+        "text": "وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ ﴿٤﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 4,
+          "snippet": "وَلَمْ يَكُن لَّهُ..."
+        }
+      },
+      {
+        "lineNumber": 5,
+        "text": "سُورَةُ الْفَلَقِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 6,
+        "text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 7,
+        "text": "قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ﴿١﴾ مِن شَرِّ مَا خَلَقَ ﴿٢﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 1,
+          "snippet": "قُلْ أَعُوذُ بِرَبِّ..."
+        }
+      },
+      {
+        "lineNumber": 8,
+        "text": "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ﴿٣﴾ وَمِن شَرِّ النَّفَّاثَاتِ",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 3,
+          "snippet": "وَمِن شَرِّ غَاسِقٍ..."
+        }
+      },
+      {
+        "lineNumber": 9,
+        "text": "فِي الْعُقَدِ ﴿٤﴾ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ ﴿٥﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 5,
+          "snippet": "وَمِن شَرِّ حَاسِدٍ..."
+        }
+      },
+      {
+        "lineNumber": 10,
+        "text": "سُورَةُ النَّاسِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 11,
+        "text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+        "isHeader": true,
+        "rasulAyat": null
+      },
+      {
+        "lineNumber": 12,
+        "text": "قُلْ أَعُوذُ بِرَبِّ النَّاسِ ﴿١﴾ مَلِكِ النَّاسِ ﴿٢﴾ إِلَٰهِ النَّاسِ ﴿٣﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 1,
+          "snippet": "قُلْ أَعُوذُ بِرَبِّ..."
+        }
+      },
+      {
+        "lineNumber": 13,
+        "text": "مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ﴿٤﴾ الَّذِي يُوَسْوِسُ فِي",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 4,
+          "snippet": "مِن شَرِّ الْوَسْوَاسِ..."
+        }
+      },
+      {
+        "lineNumber": 14,
+        "text": "صُدُورِ النَّاسِ ﴿٥﴾ مِنَ الْجِنَّةِ وَالنَّاسِ ﴿٦﴾",
+        "isHeader": false,
+        "rasulAyat": {
+          "ayah": 6,
+          "snippet": "مِنَ الْجِنَّةِ..."
+        }
+      },
+      {
+        "lineNumber": 15,
+        "text": "",
+        "isHeader": false,
+        "rasulAyat": null
+      }
+    ],
+    "verses": [
+      {
+        "ayah": 1,
+        "arabic": "قُلْ هُوَ اللَّهُ أَحَدٌ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/112001.mp3"
+      },
+      {
+        "ayah": 2,
+        "arabic": "اللَّهُ الصَّمَدُ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/112002.mp3"
+      },
+      {
+        "ayah": 3,
+        "arabic": "لَمْ يَلِدْ وَلَمْ يُولَدْ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/112003.mp3"
+      },
+      {
+        "ayah": 4,
+        "arabic": "وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ",
+        "audioUrl": "https://everyayah.com/data/Alafasy_128kbps/112004.mp3"
+      }
+    ]
+  }
+]
