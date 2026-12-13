@@ -250,13 +250,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         },
                       ),
                       const SizedBox(height: 10),
-                      Row(
+                      const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           _LegendDot(
                               color: AppColors.statusMutqin,
                               label: 'Hafalan Baru'),
-                          const SizedBox(width: 16),
+                          SizedBox(width: 16),
                           _LegendDot(
                               color: AppColors.accentGold, label: 'Murojaah'),
                         ],
