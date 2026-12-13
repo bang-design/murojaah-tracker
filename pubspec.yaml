@@ -17,7 +17,7 @@ dependencies:
   shared_preferences: ^2.3.3
   just_audio: ^0.9.42
   http: ^1.2.2
-  intl: ^0.19.0
+  intl: any
 
 dev_dependencies:
   flutter_test:
