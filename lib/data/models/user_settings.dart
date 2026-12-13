@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+
+class UserSettings {
+  static const String defaultGeminiApiKey =
+      'AQ.Ab8RN6Jn16Szjy5es_vb7S2fYA-x4WkWEDuBNfDbj0VmBlX0Cg';
+
+  final String userName;
+  final String currentAddress;
+  final double latitude;
+  final double longitude;
+  final ThemeMode themeMode;
+  final int dailyNewPagesTarget;
+  final int dailyMurojaahPagesTarget;
+  final int totalTargetPages;
+  final int lastOpenedPage;
+  final String aiApiKey;
+
+  const UserSettings({
+    this.userName = 'Penghafal Al-Qur\'an',
+    this.currentAddress = 'Banjarbaru, Kalimantan Selatan',
+    this.latitude = -3.4422,
+    this.longitude = 114.8325,
+    this.themeMode = ThemeMode.system,
+    this.dailyNewPagesTarget = 1,
+    this.dailyMurojaahPagesTarget = 3,
+    this.totalTargetPages = 604,
+    this.lastOpenedPage = 1,
+    this.aiApiKey = defaultGeminiApiKey,
+  });
+
+  UserSettings copyWith({
+    String? userName,
+    String? currentAddress,
+    double? latitude,
+    double? longitude,
+    ThemeMode? themeMode,
+    int? dailyNewPagesTarget,
+    int? dailyMurojaahPagesTarget,
+    int? totalTargetPages,
+    int? lastOpenedPage,
+    String? aiApiKey,
+  }) {
+    return UserSettings(
+      userName: userName ?? this.userName,
+      currentAddress: currentAddress ?? this.currentAddress,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      themeMode: themeMode ?? this.themeMode,
+      dailyNewPagesTarget: dailyNewPagesTarget ?? this.dailyNewPagesTarget,
+      dailyMurojaahPagesTarget:
+          dailyMurojaahPagesTarget ?? this.dailyMurojaahPagesTarget,
+      totalTargetPages: totalTargetPages ?? this.totalTargetPages,
+      lastOpenedPage: lastOpenedPage ?? this.lastOpenedPage,
+      aiApiKey: aiApiKey ?? this.aiApiKey,
+    );
+  }
+}
