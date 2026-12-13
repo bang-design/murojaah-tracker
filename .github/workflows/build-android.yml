@@ -20,64 +20,85 @@ jobs:
       - name: 1. Ambil kode dari repositori
         uses: actions/checkout@v4
 
-      - name: 2. Siapkan Java 17
+      - name: 2. Rapikan struktur folder & bersihkan file sisa versi lama
+        run: |
+          # Jika hasil ekstrak ZIP ter-upload sebagai subfolder, pindahkan ke root
+          SUBDIR=$(find . -maxdepth 2 -mindepth 2 -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
+          if [ -n "$SUBDIR" ] && [ "$SUBDIR" != "." ]; then
+            echo "Memindahkan isi $SUBDIR ke root repositori..."
+            cp -rf "$SUBDIR"/. .
+            rm -rf "$SUBDIR"
+          fi
+          # Hapus file sisa versi lama jika masih tertinggal di repo
+          rm -f lib/features/ai_coach/ai_coach_bottom_sheet.dart \
+                lib/features/dashboard/widgets/floating_glass_nav.dart \
+                lib/features/dashboard/widgets/top_utility_bar.dart \
+                lib/features/stats/stats_bottom_sheet.dart
+
+      - name: 3. Siapkan Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
           java-version: '17'
 
-      - name: 3. Siapkan Flutter SDK Stable
+      - name: 4. Siapkan Flutter SDK Stable
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
           cache: true
 
-      - name: 4. Bangun 604 Halaman Asli Mushaf Madinah 15 Baris + Font KFGQPC & Plus Jakarta Sans
+      - name: 5. Bangun 604 Halaman Asli Mushaf Madinah 15 Baris + Font KFGQPC & Plus Jakarta Sans
         run: |
           if [ -f "scripts/build_madani_mushaf.py" ]; then
             python3 scripts/build_madani_mushaf.py
           fi
 
-      - name: 5. Generate folder native Android & iOS jika belum ada
+      - name: 6. Generate folder native Android & iOS jika belum ada
         run: |
           if [ ! -d "android" ] || [ ! -d "ios" ]; then
             flutter create --org com.murojaah.tracker --project-name murojaah_tracker --platforms=android,ios .
           fi
 
-      - name: 6. Konfigurasi izin AndroidManifest (Internet & Background Audio)
+      - name: 7. Konfigurasi izin AndroidManifest (Internet, Audio & Lokasi GPS)
         run: |
           python3 - << 'EOF'
           path = "android/app/src/main/AndroidManifest.xml"
           with open(path, "r") as f:
               content = f.read()
-          perms = '    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n'
-          if "android.permission.WAKE_LOCK" not in content:
+          perms = (
+              '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+              '    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n'
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n'
+              '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n'
+              '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n'
+          )
+          if "android.permission.ACCESS_FINE_LOCATION" not in content:
               content = content.replace("<application", perms + "    <application", 1)
               with open(path, "w") as f:
                   f.write(content)
           EOF
 
-      - name: 7. Unduh dependensi Flutter
+      - name: 8. Unduh dependensi Flutter
         run: flutter pub get
 
-      - name: 8. Jalankan verifikasi kode
+      - name: 9. Jalankan verifikasi kode
         run: flutter analyze --no-fatal-infos
 
-      - name: 9. Build APK Release hemat kuota (arm64-v8a)
+      - name: 10. Build APK Release hemat kuota (arm64-v8a)
         run: flutter build apk --release --split-per-abi
 
-      - name: 10. Build App Bundle (.aab) jika diminta untuk Play Store
+      - name: 11. Build App Bundle (.aab) jika diminta untuk Play Store
         if: github.event.inputs.build_aab == 'true'
         run: flutter build appbundle --release
 
-      - name: 11. Simpan APK siap unduh
+      - name: 12. Simpan APK siap unduh
         uses: actions/upload-artifact@v4
         with:
           name: murojaah-tracker-v2-android-arm64
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           retention-days: 14
 
-      - name: 12. Simpan AAB Play Store (jika dibuat)
+      - name: 13. Simpan AAB Play Store (jika dibuat)
         if: github.event.inputs.build_aab == 'true'
         uses: actions/upload-artifact@v4
         with:
