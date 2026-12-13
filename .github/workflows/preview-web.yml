@@ -25,6 +25,12 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Bangun 604 Halaman Mushaf Madinah + Font
+        run: |
+          if [ -f "scripts/build_madani_mushaf.py" ]; then
+            python3 scripts/build_madani_mushaf.py
+          fi
+
       - name: Generate target web jika belum ada
         run: |
           if [ ! -d "web" ]; then

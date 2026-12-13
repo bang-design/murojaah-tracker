@@ -17,13 +17,19 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: 3. Generate folder native iOS & Android jika belum ada
+      - name: 3. Bangun 604 Halaman Mushaf Madinah + Font
+        run: |
+          if [ -f "scripts/build_madani_mushaf.py" ]; then
+            python3 scripts/build_madani_mushaf.py
+          fi
+
+      - name: 4. Generate folder native iOS & Android jika belum ada
         run: |
           if [ ! -d "ios" ] || [ ! -d "android" ]; then
             flutter create --org com.murojaah.tracker --project-name murojaah_tracker --platforms=android,ios .
           fi
 
-      - name: 4. Tambahkan Background Audio Mode di Info.plist iOS
+      - name: 5. Tambahkan Background Audio Mode di Info.plist iOS
         run: |
           python3 - << 'EOF'
           path = "ios/Runner/Info.plist"
@@ -36,20 +42,20 @@ jobs:
                   f.write(content)
           EOF
 
-      - name: 5. Unduh dependensi & build iOS tanpa codesign (siap signing)
+      - name: 6. Unduh dependensi & build iOS tanpa codesign
         run: |
           flutter pub get
           flutter build ios --release --no-codesign
 
-      - name: 6. Kemas Runner.app menjadi file IPA siap distribusi
+      - name: 7. Kemas Runner.app menjadi file IPA siap distribusi
         run: |
           mkdir -p build/ios/ipa/Payload
           cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
-          cd build/ios/ipa && zip -r murojaah-tracker-ios-unsigned.ipa Payload
+          cd build/ios/ipa && zip -r murojaah-tracker-v2-ios-unsigned.ipa Payload
 
-      - name: 7. Simpan Artefak iOS IPA
+      - name: 8. Simpan Artefak iOS IPA
         uses: actions/upload-artifact@v4
         with:
-          name: murojaah-tracker-ios-ipa
-          path: build/ios/ipa/murojaah-tracker-ios-unsigned.ipa
+          name: murojaah-tracker-v2-ios-ipa
+          path: build/ios/ipa/murojaah-tracker-v2-ios-unsigned.ipa
           retention-days: 14
