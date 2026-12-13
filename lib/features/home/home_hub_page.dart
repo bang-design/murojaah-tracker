@@ -207,7 +207,7 @@ class _HomeHubPageState extends State<HomeHubPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Assalamu\'alaikum,',
+                                'Assalamu'alaikum,',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: secondaryText,
@@ -576,7 +576,7 @@ class _HomeHubPageState extends State<HomeHubPage> {
                     child: _PrimaryFeatureCard(
                       icon: Icons.blur_on_rounded,
                       title: 'Blur Uji',
-                      subtitle: 'Ra\'sul Ayat',
+                      subtitle: 'Ra'sul Ayat',
                       color: AppColors.accentGold,
                       onTap: () => widget.onOpenTab(3),
                     ),

@@ -24,8 +24,8 @@ class AppColors {
 
 class AppTypography {
   static const String uiFont = 'PlusJakartaSans';
-  static const String quranFont = 'AmiriQuran';
-  static const List<String> quranFallback = ['ScheherazadeNew'];
+  static const String quranFont = 'UthmanicHafs';
+  static const List<String> quranFallback = ['AmiriQuran'];
 
   static TextStyle quranStyle({
     double fontSize = 22,

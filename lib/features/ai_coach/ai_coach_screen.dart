@@ -27,7 +27,8 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     _messages.add(
       ChatMessage(
         text:
-            'Assalamu\'alaikum! Saya AI Coach Tahfidz (${hasOnlineKey ? "Mode Online + Data Lokal" : "Mode Offline Lokal"}).\n'
+            'Assalamu'alaikum! Saya AI Coach Tahfidz (${hasOnlineKey ? "Mode Online + Data Lokal" : "Mode Offline Lokal"}).
+'
             'Saya membaca data halaman yang sering di-peek dan jadwal murojaahmu di perangkat ini. Apa yang ingin kita evaluasi hari ini?',
         isUser: false,
         timestamp: DateTime.now(),

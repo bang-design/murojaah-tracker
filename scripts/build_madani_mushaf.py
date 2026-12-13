@@ -6,17 +6,18 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 OUTPUT_JSON = "assets/data/mushaf_madinah_604.json"
+UTHMANIC_FONT_PATH = "assets/fonts/UthmanicHafs.ttf"
 AMIRI_QURAN_FONT_PATH = "assets/fonts/AmiriQuran.ttf"
-SCHEHERAZADE_FONT_PATH = "assets/fonts/ScheherazadeNew.ttf"
+
+KFGQPC_CANDIDATES = [
+    "https://raw.githubusercontent.com/quran/quran.com-frontend-next/master/public/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.ttf",
+    "https://raw.githubusercontent.com/nuqayah/quran-fonts/master/UthmanicHafs1Ver18.ttf",
+    "https://raw.githubusercontent.com/thetruetruth/quran-data-kfgqpc/main/hafs/font/UthmanicHafs_V22.ttf",
+]
 
 AMIRI_QURAN_CANDIDATES = [
     "https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/AmiriQuran-Regular.ttf",
     "https://raw.githubusercontent.com/aliftype/amiri/main/fonts/AmiriQuran.ttf",
-]
-
-SCHEHERAZADE_CANDIDATES = [
-    "https://raw.githubusercontent.com/google/fonts/main/ofl/scheherazadenew/ScheherazadeNew-Regular.ttf",
-    "https://raw.githubusercontent.com/silnrsi/font-scheherazade/master/results/ScheherazadeNew-Regular.ttf",
 ]
 
 JAKARTA_FONTS = {
@@ -51,20 +52,11 @@ JAKARTA_FONTS = {
 }
 
 REQUIRED_CODEPOINTS = [
-    0x06DF,  # ARABIC SMALL HIGH ROUNDED ZERO (Sifr Mustadir pada قَالُوا۟ / أُو۟لَٰٓئِكَ)
+    0x06DF,  # ARABIC SMALL HIGH ROUNDED ZERO (Sifr Mustadir pada قَالُوا۟ / ءَامَنُوا۟)
     0x0670,  # ARABIC LETTER SUPERSCRIPT ALEF
     0x06E1,  # ARABIC SMALL HIGH DOTLESS HEAD OF KHAH
-    0x06DD,  # ARABIC END OF AYAH (Subtending mark enclosing ayah digits)
+    0x06DD,  # ARABIC END OF AYAH
 ]
-
-ASCII_TO_ARABIC_INDIC = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
-
-
-def to_arabic_indic_digits(raw_text, fallback_num=1):
-    digits = "".join(ch for ch in raw_text if ch in "٠١٢٣٤٥٦٧٨٩0123456789")
-    if not digits:
-        digits = str(fallback_num)
-    return digits.translate(ASCII_TO_ARABIC_INDIC)
 
 
 def font_supports_codepoint(ttf_bytes, target_cp):
@@ -139,7 +131,7 @@ def verify_quran_font_bytes(ttf_bytes, label):
 
 
 def fetch_json(url, retries=4):
-    headers = {"User-Agent": "MurojaahTrackerBuilder/2.1"}
+    headers = {"User-Agent": "MurojaahTrackerBuilder/2.0"}
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers=headers)
@@ -153,7 +145,7 @@ def fetch_json(url, retries=4):
 
 def download_verified_quran_font(candidates, dest_path, label):
     os.makedirs(os.path.dirname(dest_path), exist_ok=True)
-    headers = {"User-Agent": "MurojaahTrackerBuilder/2.1"}
+    headers = {"User-Agent": "MurojaahTrackerBuilder/2.0"}
     for url in candidates:
         try:
             req = urllib.request.Request(url, headers=headers)
@@ -162,7 +154,7 @@ def download_verified_quran_font(candidates, dest_path, label):
                 if verify_quran_font_bytes(data, label):
                     with open(dest_path, "wb") as f:
                         f.write(data)
-                    print(f"[OK] Verified {label} ({len(data)} bytes) with full Unicode Uthmani support")
+                    print(f"[OK] Verified {label} ({len(data)} bytes) with full U+06DF support")
                     return True
         except Exception as exc:
             print(f"[WARN] Candidate failed for {label} ({url}): {exc}")
@@ -171,7 +163,7 @@ def download_verified_quran_font(candidates, dest_path, label):
 
 def download_ui_fonts():
     os.makedirs("assets/fonts", exist_ok=True)
-    headers = {"User-Agent": "MurojaahTrackerBuilder/2.1"}
+    headers = {"User-Agent": "MurojaahTrackerBuilder/2.0"}
     downloaded = []
     for dest_path, (weight, urls) in JAKARTA_FONTS.items():
         for url in urls:
@@ -190,7 +182,7 @@ def download_ui_fonts():
     return downloaded
 
 
-def register_fonts_in_pubspec(has_amiri, has_scheherazade, jakarta_entries):
+def register_fonts_in_pubspec(has_kfgqpc, has_amiri, jakarta_entries):
     pubspec_path = "pubspec.yaml"
     if not os.path.exists(pubspec_path):
         return
@@ -201,17 +193,17 @@ def register_fonts_in_pubspec(has_amiri, has_scheherazade, jakarta_entries):
         content = content.split("\n  fonts:")[0]
 
     blocks = ["\n  fonts:"]
+    if has_kfgqpc:
+        blocks.append(
+            "    - family: UthmanicHafs\n"
+            "      fonts:\n"
+            "        - asset: assets/fonts/UthmanicHafs.ttf"
+        )
     if has_amiri:
         blocks.append(
             "    - family: AmiriQuran\n"
             "      fonts:\n"
             "        - asset: assets/fonts/AmiriQuran.ttf"
-        )
-    if has_scheherazade:
-        blocks.append(
-            "    - family: ScheherazadeNew\n"
-            "      fonts:\n"
-            "        - asset: assets/fonts/ScheherazadeNew.ttf"
         )
     if jakarta_entries:
         jk_lines = ["    - family: PlusJakartaSans", "      fonts:"]
@@ -222,7 +214,7 @@ def register_fonts_in_pubspec(has_amiri, has_scheherazade, jakarta_entries):
 
     with open(pubspec_path, "w", encoding="utf-8") as f:
         f.write(content.rstrip() + "\n" + "\n".join(blocks) + "\n")
-    print("Updated pubspec.yaml with verified standard-Unicode Quran & UI fonts.")
+    print("Updated pubspec.yaml with verified Quran & UI font families.")
 
 
 def build_single_page(page_num, chapters_map):
@@ -265,10 +257,8 @@ def build_single_page(page_num, chapters_map):
 
             if txt:
                 if char_type == "end":
-                    # Ekstrak digit murni saja lalu bungkus dengan satu \u06DD
-                    # agar AmiriQuran / ScheherazadeNew merender 1 kolom nomor ayat utuh
-                    clean_digits = to_arabic_indic_digits(txt, fallback_num=ayah_num)
-                    formatted_token = f"\u06DD{clean_digits}"
+                    clean_num = txt.replace("﴿", "").replace("﴾", "").strip()
+                    formatted_token = f"\u06DD{clean_num}" if "\u06DD" not in clean_num else clean_num
                 else:
                     formatted_token = txt
                     ayah_text_parts.append(txt)
@@ -359,19 +349,19 @@ def build_single_page(page_num, chapters_map):
 
 
 def main():
+    has_kfgqpc = download_verified_quran_font(
+        KFGQPC_CANDIDATES, UTHMANIC_FONT_PATH, "KFGQPC Uthmanic Hafs"
+    )
     has_amiri = download_verified_quran_font(
         AMIRI_QURAN_CANDIDATES, AMIRI_QURAN_FONT_PATH, "Amiri Quran"
     )
-    has_scheherazade = download_verified_quran_font(
-        SCHEHERAZADE_CANDIDATES, SCHEHERAZADE_FONT_PATH, "Scheherazade New"
-    )
-    if not has_amiri and not has_scheherazade:
+    if not has_kfgqpc and not has_amiri:
         raise RuntimeError(
-            "FATAL: Tidak ada font Rasm Utsmani Unicode yang lolos verifikasi."
+            "FATAL: Tidak ada font Rasm Utsmani yang lolos verifikasi U+06DF."
         )
 
     jakarta_entries = download_ui_fonts()
-    register_fonts_in_pubspec(has_amiri, has_scheherazade, jakarta_entries)
+    register_fonts_in_pubspec(has_kfgqpc, has_amiri, jakarta_entries)
 
     os.makedirs(os.path.dirname(OUTPUT_JSON), exist_ok=True)
     print("Fetching chapters metadata from Quran.com API...")

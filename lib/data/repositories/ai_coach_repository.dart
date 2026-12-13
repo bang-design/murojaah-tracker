@@ -85,21 +85,22 @@ class AiCoachRepository {
         normalized.contains('lakukan')) {
       final todayKey = ActivityLog.formatDateKey(DateTime.now());
       final todayLogs = logs.where((l) => l.dateKey == todayKey).toList();
-      final todayMurojaah = todayLogs
-          .where((l) => !l.isMemorize)
-          .map((e) => e.pageNumber)
-          .toSet()
-          .length;
+      final todayMurojaah =
+          todayLogs.where((l) => !l.isMemorize).map((e) => e.pageNumber).toSet().length;
 
       if (criticalPages.isNotEmpty) {
         final target = criticalPages.first;
         final pageInfo = MushafRepository.instance.getPageSync(target.pageNumber);
         return ChatMessage(
           text:
-              'Jadwal Murojaah Hari Ini (Progres: $todayMurojaah/${settings.dailyMurojaahPagesTarget} hal):\n\n'
+              'Jadwal Murojaah Hari Ini (Progres: $todayMurojaah/${settings.dailyMurojaahPagesTarget} hal):
+
+'
               '1. Prioritas Utama: Halaman ${target.pageNumber} (${pageInfo.surahNameLatin}) — '
-              'tercatat ${target.peekCount}x peek. Uji ulang di tab Murojaah Blur 50% sambil melihat Ra\'sul Ayat di margin luar.\n'
-              '2. Penguatan Audio: Putar pengulangan 3x per ayat di tab Audio untuk mengunci sambungan akhir ayat.\n'
+              'tercatat ${target.peekCount}x peek. Uji ulang di tab Murojaah Blur 50% sambil melihat Ra\'sul Ayat di margin luar.
+'
+              '2. Penguatan Audio: Putar pengulangan 3x per ayat di tab Audio untuk mengunci sambungan akhir ayat.
+'
               '3. Setoran Baru: Lanjutkan target ${settings.dailyNewPagesTarget} halaman baru setelah murojaah tuntas.',
           isUser: false,
           timestamp: DateTime.now(),
@@ -107,9 +108,8 @@ class AiCoachRepository {
         );
       }
 
-      final nextTarget = guardPages.isNotEmpty
-          ? guardPages.first.pageNumber
-          : settings.lastOpenedPage;
+      final nextTarget =
+          guardPages.isNotEmpty ? guardPages.first.pageNumber : settings.lastOpenedPage;
       return ChatMessage(
         text:
             'Kondisi hafalanmu sangat stabil! Hari ini tuntaskan target '
@@ -124,9 +124,13 @@ class AiCoachRepository {
     if (normalized.contains('mutasyabihat') || normalized.contains('mirip')) {
       return ChatMessage(
         text:
-            'Tips Mengatasi Ayat Mutasyabihat (Serupa):\n\n'
-            '1. Ikat dengan Posisi Visual Baris: Hafalkan letak awal ayat pada baris ke-1 sampai ke-15 di Mushaf Madinah (kanan = ganjil, kiri = genap).\n'
-            '2. Gunakan Ra\'sul Ayat: Saat mode Blur aktif, latih otak menyambung hanya dari 2 kata pembuka di margin luar.\n'
+            'Tips Mengatasi Ayat Mutasyabihat (Serupa):
+
+'
+            '1. Ikat dengan Posisi Visual Baris: Hafalkan letak awal ayat pada baris ke-1 sampai ke-15 di Mushaf Madinah (kanan = ganjil, kiri = genap).
+'
+            '2. Gunakan Ra\'sul Ayat: Saat mode Blur aktif, latih otak menyambung hanya dari 2 kata pembuka di margin luar.
+'
             '3. Tandai Perbedaan Lafaz: Fokuskan pada perbedaan huruf wawu/fa, akhir ayat (Al-\'Alim Al-Hakim vs Al-Aziz Al-Hakim), dan konteks kisah surat.',
         isUser: false,
         timestamp: DateTime.now(),
@@ -138,18 +142,23 @@ class AiCoachRepository {
     final totalPeeks = stats.fold<int>(0, (sum, item) => sum + item.peekCount);
     final criticalList = criticalPages.isEmpty
         ? 'Tidak ada (Alhamdulillah)'
-        : criticalPages
-            .map((e) => 'Hal. ${e.pageNumber} (${e.peekCount}x intip)')
-            .join(', ');
+        : criticalPages.map((e) => 'Hal. ${e.pageNumber} (${e.peekCount}x intip)').join(', ');
 
     return ChatMessage(
       text:
-          'Analisis Hafalan Lokal (${settings.userName}):\n'
-          '• Total Halaman Hafal: $memorizedCount / ${settings.totalTargetPages} halaman\n'
-          '• Mutqin (Kuat): ${mutqinPages.length} halaman\n'
-          '• Perlu Ulang: ${guardPages.length} halaman\n'
-          '• Titik Rawan (Prioritas): $criticalList\n'
-          '• Total Hold-to-Peek: $totalPeeks kali\n\n'
+          'Analisis Hafalan Lokal (${settings.userName}):
+'
+          '• Total Halaman Hafal: $memorizedCount / ${settings.totalTargetPages} halaman
+'
+          '• Mutqin (Kuat): ${mutqinPages.length} halaman
+'
+          '• Perlu Ulang: ${guardPages.length} halaman
+'
+          '• Titik Rawan (Prioritas): $criticalList
+'
+          '• Total Hold-to-Peek: $totalPeeks kali
+
+'
           'Rekomendasi: Kurangi ketergantungan mengintip dengan mengulang audio per ayat 3x sebelum sesi Murojaah Blur.',
       isUser: false,
       timestamp: DateTime.now(),
