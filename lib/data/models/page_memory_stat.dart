@@ -1,7 +1,7 @@
 enum MemoryStrength {
-  mutqin,     // Hijau: Lancar tanpa peek dalam jadwal ulang panjang
-  needsGuard, // Kuning: Perlu dijaga / mendekati jadwal murojaah
-  critical,   // Merah: Sering di-peek atau terlewat jadwal
+  mutqin,
+  needsGuard,
+  critical,
 }
 
 class PageMemoryStat {
@@ -28,6 +28,14 @@ class PageMemoryStat {
       return MemoryStrength.needsGuard;
     }
     return MemoryStrength.mutqin;
+  }
+
+  int get memoryScore {
+    final daysSinceReview = DateTime.now().difference(lastReviewed).inDays;
+    int score = 70 + (reviewCount * 6).clamp(0, 30);
+    score -= peekCount * 14;
+    score -= (daysSinceReview * 3).clamp(0, 40);
+    return score.clamp(10, 100);
   }
 
   Map<String, dynamic> toMap() {

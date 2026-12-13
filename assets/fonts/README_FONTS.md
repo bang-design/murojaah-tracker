@@ -1,6 +1,6 @@
-# Panduan Font Rasm Utsmani 15 Baris
+# Panduan Font Murojaah Tracker v2
 
-Untuk tampilan kaligrafi Mushaf Madinah yang autentik saat offline:
-1. Unduh font open-source **KFGQPC Uthmanic Script HAFS** (`UthmanicHafs1Ver18.ttf`) dari situs resmi Mujamma' Malik Fahd atau repositori Quran.com open-source.
-2. Letakkan file `.ttf` tersebut di folder `assets/fonts/` ini.
-3. Daftarkan di bagian `fonts:` pada `pubspec.yaml` dengan family `UthmanicHafs`.
+Script `scripts/build_madani_mushaf.py` akan otomatis mengunduh dan memverifikasi font berikut saat build di GitHub Actions:
+1. **KFGQPC Uthmanic Script HAFS** (`UthmanicHafs.ttf`) — lolos cek glyph `U+06DF` (Sifr Mustadir), `U+0670`, `U+06E1`, `U+06DD`.
+2. **Amiri Quran** (`AmiriQuran.ttf`) — fallback Rasm Utsmani resmi.
+3. **Plus Jakarta Sans** (`Regular`, `Medium`, `SemiBold`, `Bold`) — tipografi antarmuka Indonesia.

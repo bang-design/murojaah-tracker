@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
-import '../ai_coach/ai_coach_bottom_sheet.dart';
+import '../../core/utils/haptic_helper.dart';
+import '../../data/repositories/mushaf_repository.dart';
+import '../../data/repositories/settings_repository.dart';
 import '../audio_murojaah/audio_murojaah_page.dart';
+import '../home/home_hub_page.dart';
 import '../memorize/memorize_page.dart';
 import '../review_blur/review_blur_page.dart';
-import '../stats/stats_bottom_sheet.dart';
-import 'widgets/floating_glass_nav.dart';
-import 'widgets/top_utility_bar.dart';
+import '../stats/stats_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -17,74 +18,56 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _tabIndex = 0; // 0 = Hafal, 1 = Audio, 2 = Murojaah Blur + Ra'sul Ayat
-  int _currentPage = 1;
+  int _selectedIndex = 0; // Default: Beranda Hub
+  late int _currentPage;
   bool _focusMode = false;
 
-  void _openStatsSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => StatsBottomSheet(
-        onJumpToPage: (page) {
-          setState(() {
-            _currentPage = page;
-            _tabIndex = 2;
-          });
-        },
-      ),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _currentPage = SettingsRepository.instance.current.lastOpenedPage;
   }
 
-  void _openAiCoachSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => AiCoachBottomSheet(
-        onOpenMurojaahPage: (page) {
-          setState(() {
-            _currentPage = page;
-            _tabIndex = 2;
-          });
-        },
-      ),
-    );
+  void _updatePage(int newPage) {
+    final clamped = newPage.clamp(1, AppConstants.totalMushafPages);
+    setState(() {
+      _currentPage = clamped;
+    });
+    SettingsRepository.instance.setLastOpenedPage(clamped);
   }
 
-  void _openQuickJumpDialog() {
+  void _openJumpToPageDialog() {
     final controller = TextEditingController(text: '$_currentPage');
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Buka Halaman Mushaf'),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Lompat ke Halaman'),
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.number,
+          autofocus: true,
           decoration: const InputDecoration(
             hintText: 'Masukkan nomor 1 - 604',
+            border: OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.accentSage),
+            style:
+                FilledButton.styleFrom(backgroundColor: AppColors.accentSage),
             onPressed: () {
-              final parsed = int.tryParse(controller.text);
+              final parsed = int.tryParse(controller.text.trim());
               if (parsed != null &&
                   parsed >= 1 &&
                   parsed <= AppConstants.totalMushafPages) {
-                setState(() => _currentPage = parsed);
+                HapticHelper.pageFlip();
+                _updatePage(parsed);
               }
-              Navigator.pop(context);
+              Navigator.of(ctx).pop();
             },
             child: const Text('Buka'),
           ),
@@ -95,62 +78,258 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageInfo = MushafRepository.instance.getPageSync(_currentPage);
+
+    final pages = <Widget>[
+      HomeHubPage(
+        onOpenTab: (idx) {
+          HapticHelper.lightTap();
+          setState(() {
+            _selectedIndex = idx;
+            _focusMode = false;
+          });
+        },
+        onOpenTabWithPage: (idx, page) {
+          HapticHelper.lightTap();
+          _updatePage(page);
+          setState(() {
+            _selectedIndex = idx;
+            _focusMode = false;
+          });
+        },
+      ),
+      MemorizePage(
+        currentPage: _currentPage,
+        focusMode: _focusMode,
+        onPageChanged: _updatePage,
+        onToggleFocusMode: () {
+          HapticHelper.lightTap();
+          setState(() => _focusMode = !_focusMode);
+        },
+      ),
+      AudioMurojaahPage(
+        currentPage: _currentPage,
+        onPageChanged: _updatePage,
+      ),
+      ReviewBlurPage(
+        currentPage: _currentPage,
+        onPageChanged: _updatePage,
+      ),
+    ];
+
+    final showTopOverlay = _selectedIndex != 0 && !_focusMode;
+
     return Scaffold(
-      body: Stack(
-        children: [
-          // 3 Halaman Utama dalam 1 Dashboard
-          IndexedStack(
-            index: _tabIndex,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            IndexedStack(
+              index: _selectedIndex,
+              children: pages,
+            ),
+
+            // Top Floating Header hanya muncul di tab Mushaf (Hafalan, Audio, Blur)
+            if (showTopOverlay)
+              Positioned(
+                top: 8,
+                left: 16,
+                right: 16,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    GestureDetector(
+                      onTap: _openJumpToPageDialog,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: (isDark
+                                  ? AppColors.darkSurface
+                                  : AppColors.lightSurface)
+                              .withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: isDark
+                                ? AppColors.darkPaperBorder
+                                : AppColors.lightPaperBorder,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.menu_book_rounded,
+                              size: 16,
+                              color: AppColors.accentSage,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Hal. $_currentPage • Juz ${pageInfo.juzNumber}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.keyboard_arrow_down_rounded,
+                                size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    IconButton.filledTonal(
+                      style: IconButton.styleFrom(
+                        backgroundColor: (isDark
+                                ? AppColors.darkSurface
+                                : AppColors.lightSurface)
+                            .withValues(alpha: 0.92),
+                      ),
+                      onPressed: () {
+                        HapticHelper.lightTap();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => StatsScreen(
+                              onSelectPageForReview: (pageNum) {
+                                Navigator.of(context).pop();
+                                _updatePage(pageNum);
+                                setState(() => _selectedIndex = 3);
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.insights_rounded, size: 20),
+                      tooltip: 'Statistik 30 Juz',
+                    ),
+                  ],
+                ),
+              ),
+
+            // Floating Bottom Navigation Pill (4 Tab: Beranda, Hafalan, Audio, Blur)
+            if (!_focusMode)
+              Positioned(
+                bottom: 14,
+                left: 16,
+                right: 16,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (isDark
+                            ? AppColors.darkSurface
+                            : AppColors.lightSurface)
+                        .withValues(alpha: 0.96),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                      color: isDark
+                          ? AppColors.darkPaperBorder
+                          : AppColors.lightPaperBorder,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color:
+                            Colors.black.withValues(alpha: isDark ? 0.38 : 0.08),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      _NavPillItem(
+                        icon: Icons.home_rounded,
+                        label: 'Beranda',
+                        selected: _selectedIndex == 0,
+                        onTap: () {
+                          HapticHelper.lightTap();
+                          setState(() => _selectedIndex = 0);
+                        },
+                      ),
+                      _NavPillItem(
+                        icon: Icons.auto_stories_rounded,
+                        label: 'Hafalan',
+                        selected: _selectedIndex == 1,
+                        onTap: () {
+                          HapticHelper.lightTap();
+                          setState(() => _selectedIndex = 1);
+                        },
+                      ),
+                      _NavPillItem(
+                        icon: Icons.headphones_rounded,
+                        label: 'Audio',
+                        selected: _selectedIndex == 2,
+                        onTap: () {
+                          HapticHelper.lightTap();
+                          setState(() => _selectedIndex = 2);
+                        },
+                      ),
+                      _NavPillItem(
+                        icon: Icons.blur_on_rounded,
+                        label: 'Blur',
+                        selected: _selectedIndex == 3,
+                        onTap: () {
+                          HapticHelper.lightTap();
+                          setState(() => _selectedIndex = 3);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavPillItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavPillItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.accentSage : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              MemorizePage(
-                currentPage: _currentPage,
-                focusMode: _focusMode,
-                onPageChanged: (p) => setState(() => _currentPage = p),
-                onToggleFocusMode: () =>
-                    setState(() => _focusMode = !_focusMode),
+              Icon(
+                icon,
+                size: 18,
+                color: selected ? Colors.white : Colors.grey,
               ),
-              AudioMurojaahPage(
-                currentPage: _currentPage,
-                onPageChanged: (p) => setState(() => _currentPage = p),
-              ),
-              ReviewBlurPage(
-                currentPage: _currentPage,
-                onPageChanged: (p) => setState(() => _currentPage = p),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : Colors.grey,
+                ),
               ),
             ],
           ),
-
-          // Top Bar Minimalis (Sembunyi otomatis saat Focus Mode di Halaman 1)
-          if (!(_tabIndex == 0 && _focusMode))
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: TopUtilityBar(
-                currentPage: _currentPage,
-                onOpenStats: _openStatsSheet,
-                onOpenAiCoach: _openAiCoachSheet,
-                onOpenPageJump: _openQuickJumpDialog,
-              ),
-            ),
-
-          // Floating Glass Pill Navigation Bar
-          if (!(_tabIndex == 0 && _focusMode))
-            Positioned(
-              bottom: 18,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: FloatingGlassNav(
-                  currentIndex: _tabIndex,
-                  onTap: (idx) => setState(() {
-                    _tabIndex = idx;
-                    _focusMode = false;
-                  }),
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }

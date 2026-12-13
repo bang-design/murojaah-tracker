@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import '../../core/constants/app_constants.dart';
 import '../datasources/local_database.dart';
+import '../models/activity_log.dart';
 import '../models/mushaf_page.dart';
 import '../models/page_memory_stat.dart';
 
@@ -13,7 +15,6 @@ class MushafRepository {
   Future<void> preloadSamplePages() async {
     if (_cachedPages.isNotEmpty) return;
 
-    // Prioritas 1: Muat dataset penuh 604 halaman Mushaf Madinah 15 baris
     try {
       final fullRaw =
           await rootBundle.loadString('assets/data/mushaf_madinah_604.json');
@@ -36,13 +37,12 @@ class MushafRepository {
     }
   }
 
-  /// Mengambil halaman 15 baris asli Mushaf Madinah secara instan (0ms offline)
   MushafPage getPageSync(int pageNumber) {
     if (_cachedPages.containsKey(pageNumber)) {
       return _cachedPages[pageNumber]!;
     }
 
-    final juz = ((pageNumber - 1) ~/ 20) + 1;
+    final juz = AppConstants.juzForPage(pageNumber);
     final lines = List<MushafLine>.generate(15, (index) {
       final lineNum = index + 1;
       return MushafLine(
@@ -56,14 +56,40 @@ class MushafRepository {
       pageNumber: pageNumber,
       surahName: 'مُصْحَفُ الْمَدِينَةِ',
       surahNameLatin: 'Halaman $pageNumber',
-      juzNumber: juz.clamp(1, 30),
+      juzNumber: juz,
       isRightPage: pageNumber.isOdd,
       lines: lines,
       verses: const [],
     );
   }
 
-  /// Mencatat otomatis setiap kali user menahan layar (Hold-to-Peek) di Mode Murojaah
+  Future<void> markPageMemorized(int pageNumber, {required bool isMemorized}) async {
+    final current = await LocalDatabase.instance.getStatForPage(pageNumber);
+    final now = DateTime.now();
+    await LocalDatabase.instance.upsertStat(
+      PageMemoryStat(
+        pageNumber: pageNumber,
+        reviewCount: isMemorized
+            ? (current.reviewCount == 0 ? 1 : current.reviewCount)
+            : current.reviewCount,
+        peekCount: current.peekCount,
+        lastReviewed: now,
+        isMemorized: isMemorized,
+      ),
+    );
+    if (isMemorized) {
+      await LocalDatabase.instance.insertActivityLog(
+        ActivityLog(
+          dateKey: ActivityLog.formatDateKey(now),
+          pageNumber: pageNumber,
+          activityType: 'memorize',
+          peekCount: 0,
+          createdAt: now,
+        ),
+      );
+    }
+  }
+
   Future<void> recordPeek(int pageNumber) async {
     final current = await LocalDatabase.instance.getStatForPage(pageNumber);
     await LocalDatabase.instance.upsertStat(
@@ -77,18 +103,30 @@ class MushafRepository {
     );
   }
 
-  /// Mencatat sesi murojaah selesai dan memperbarui jadwal Spaced Repetition
-  Future<void> completeMurojaahSession(int pageNumber,
-      {required bool resetPeeks}) async {
+  Future<void> completeMurojaahSession(
+    int pageNumber, {
+    required bool resetPeeks,
+    int sessionPeeks = 0,
+  }) async {
     final current = await LocalDatabase.instance.getStatForPage(pageNumber);
+    final now = DateTime.now();
     await LocalDatabase.instance.upsertStat(
       PageMemoryStat(
         pageNumber: pageNumber,
         reviewCount: current.reviewCount + 1,
         peekCount:
             resetPeeks ? 0 : (current.peekCount > 0 ? current.peekCount - 1 : 0),
-        lastReviewed: DateTime.now(),
+        lastReviewed: now,
         isMemorized: true,
+      ),
+    );
+    await LocalDatabase.instance.insertActivityLog(
+      ActivityLog(
+        dateKey: ActivityLog.formatDateKey(now),
+        pageNumber: pageNumber,
+        activityType: 'murojaah',
+        peekCount: sessionPeeks,
+        createdAt: now,
       ),
     );
   }

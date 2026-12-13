@@ -16,7 +16,7 @@ class RasulAyatMarker {
 }
 
 class MushafLine {
-  final int lineNumber; // 1 sampai 15
+  final int lineNumber;
   final String text;
   final bool isHeader;
   final bool isBismillah;

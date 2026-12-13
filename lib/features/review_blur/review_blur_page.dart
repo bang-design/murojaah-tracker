@@ -4,6 +4,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/haptic_helper.dart';
 import '../../data/repositories/mushaf_repository.dart';
+import '../memorize/widgets/interactive_mushaf_pager.dart';
 import '../memorize/widgets/mushaf_15_line_sheet.dart';
 import 'widgets/rasul_ayat_rail.dart';
 
@@ -23,23 +24,29 @@ class ReviewBlurPage extends StatefulWidget {
 
 class _ReviewBlurPageState extends State<ReviewBlurPage> {
   bool _isPeeking = false;
-  bool _useCurtainMode = false; // false = Blur 50%, true = Mode Tutup/Buka (Tirai)
-  double _blurLevel = 0.5; // Default 50% blur sesuai konsep
+  bool _useCurtainMode = false;
+  double _blurLevel = 0.5;
   int _sessionPeeks = 0;
 
   @override
+  void didUpdateWidget(covariant ReviewBlurPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentPage != widget.currentPage) {
+      _isPeeking = false;
+      _sessionPeeks = 0;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final pageData = MushafRepository.instance.getPageSync(widget.currentPage);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 68, 12, 92),
       child: Column(
         children: [
-          // Kontrol Ringkas: Blur 50% vs Tutup/Buka + Selesai Murojaah
           Row(
             children: [
-              // Toggle Blur vs Tutup/Buka
               GestureDetector(
                 onTap: () {
                   HapticHelper.lightTap();
@@ -102,7 +109,6 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
               else
                 const Spacer(),
 
-              // Tombol Selesai Murojaah Halaman Ini
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.accentSage,
@@ -114,6 +120,7 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                   await MushafRepository.instance.completeMurojaahSession(
                     widget.currentPage,
                     resetPeeks: _sessionPeeks == 0,
+                    sessionPeeks: _sessionPeeks,
                   );
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -138,12 +145,15 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
 
           const SizedBox(height: 8),
 
-          // Area Utama: Halaman Mushaf Blur/Tutup + Kolom Ra'sul Ayat Sejajar Baris
           Expanded(
-            child: Row(
-              children: [
-                // Halaman Mushaf dengan Gestur Hold-to-Peek
-                Expanded(
+            child: InteractiveMushafPager(
+              currentPage: widget.currentPage,
+              onPageChanged: widget.onPageChanged,
+              showZoomControls: false,
+              pagePadding: EdgeInsets.zero,
+              pageBuilder: (context, pageData) {
+                final isRightPage = pageData.pageNumber.isOdd;
+                final mushafSheet = Expanded(
                   child: GestureDetector(
                     onLongPressStart: (_) {
                       HapticHelper.peekPulse();
@@ -151,13 +161,12 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                         _isPeeking = true;
                         _sessionPeeks++;
                       });
-                      MushafRepository.instance.recordPeek(widget.currentPage);
+                      MushafRepository.instance.recordPeek(pageData.pageNumber);
                     },
                     onLongPressEnd: (_) {
                       setState(() => _isPeeking = false);
                     },
                     onTap: () {
-                      // Tap cepat juga bisa membuka sementara jika mode Tutup/Buka
                       if (_useCurtainMode) {
                         HapticHelper.lightTap();
                         setState(() {
@@ -165,7 +174,7 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                           if (_isPeeking) {
                             _sessionPeeks++;
                             MushafRepository.instance
-                                .recordPeek(widget.currentPage);
+                                .recordPeek(pageData.pageNumber);
                           }
                         });
                       }
@@ -176,8 +185,6 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                         fit: StackFit.expand,
                         children: [
                           Mushaf15LineSheet(page: pageData),
-
-                          // Lapisan Blur 50% atau Tutup Penuh (hilang saat Hold-to-Peek)
                           if (!_isPeeking)
                             if (_useCurtainMode)
                               Container(
@@ -196,7 +203,8 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      'Gunakan Ra\'sul Ayat di kanan\nTahan layar untuk mengintip',
+                                      'Lihat Ra'sul Ayat di margin luar
+Tahan layar untuk mengintip',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 13,
@@ -225,11 +233,12 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 12, vertical: 6),
                                     decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.55),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.55),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: const Text(
-                                      'Tahan layar untuk intip (Hold-to-Peek)',
+                                      'Tahan layar untuk intip • Geser untuk pindah halaman',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 11,
@@ -243,13 +252,23 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                       ),
                     ),
                   ),
-                ),
+                );
 
-                const SizedBox(width: 8),
-
-                // Kolom Ra'sul Ayat sejajar presisi 15 baris di samping border halaman
-                RasulAyatRail(page: pageData),
-              ],
+                // Margin luar otomatis: Kanan untuk halaman ganjil, Kiri untuk halaman genap
+                return Row(
+                  children: isRightPage
+                      ? [
+                          mushafSheet,
+                          const SizedBox(width: 8),
+                          RasulAyatRail(page: pageData),
+                        ]
+                      : [
+                          RasulAyatRail(page: pageData),
+                          const SizedBox(width: 8),
+                          mushafSheet,
+                        ],
+                );
+              },
             ),
           ),
         ],

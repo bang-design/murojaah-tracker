@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/mushaf_page.dart';
 
-/// Kolom samping yang terkunci presisi pada 15 baris Mushaf Madinah.
-/// Menampilkan lingkaran nomor ayat + potongan awal kata (Ra'sul Ayat)
-/// tepat sejajar dengan baris tempat ayat tersebut dimulai.
 class RasulAyatRail extends StatelessWidget {
   final MushafPage page;
 
@@ -18,7 +15,7 @@ class RasulAyatRail extends StatelessWidget {
         isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder;
 
     return Container(
-      width: 100,
+      width: 96,
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(18),
@@ -27,12 +24,10 @@ class RasulAyatRail extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       child: Column(
         children: [
-          const Text(
+          Text(
             'رأس الآية',
-            style: TextStyle(
-              fontFamily: 'UthmanicHafs',
+            style: AppTypography.quranStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w700,
               color: AppColors.accentSage,
             ),
           ),
@@ -50,7 +45,8 @@ class RasulAyatRail extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: AppColors.accentSage.withValues(alpha: 0.12),
+                              color:
+                                  AppColors.accentSage.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
@@ -58,8 +54,8 @@ class RasulAyatRail extends StatelessWidget {
                               textDirection: TextDirection.rtl,
                               children: [
                                 Container(
-                                  width: 16,
-                                  height: 16,
+                                  width: 15,
+                                  height: 15,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
@@ -71,7 +67,7 @@ class RasulAyatRail extends StatelessWidget {
                                   child: Text(
                                     '${marker.ayah}',
                                     style: const TextStyle(
-                                      fontSize: 9,
+                                      fontSize: 8.5,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.accentSage,
                                     ),
@@ -83,10 +79,8 @@ class RasulAyatRail extends StatelessWidget {
                                     marker.snippet,
                                     textDirection: TextDirection.rtl,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontFamily: 'UthmanicHafs',
+                                    style: AppTypography.quranStyle(
                                       fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),

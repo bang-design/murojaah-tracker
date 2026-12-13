@@ -23,12 +23,13 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
   final AudioPlayer _player = AudioPlayer();
   bool _isPlaying = false;
   bool _loopWholePage = true;
-  int _repeatTarget = 3; // 1, 3, 5, 10, atau -1 (infinite)
+  int _repeatTarget = 3;
   int _currentRepeatCount = 0;
   int _selectedVerseIndex = 0;
   String? _statusNote;
 
-  MushafPage get _page => MushafRepository.instance.getPageSync(widget.currentPage);
+  MushafPage get _page =>
+      MushafRepository.instance.getPageSync(widget.currentPage);
 
   @override
   void initState() {
@@ -42,6 +43,15 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
         _isPlaying = state.playing;
       });
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant AudioMurojaahPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentPage != widget.currentPage) {
+      _selectedVerseIndex = 0;
+      _currentRepeatCount = 0;
+    }
   }
 
   Future<void> _handleTrackCompleted() async {
@@ -75,11 +85,10 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
       await _player.setUrl(verse.audioUrl);
       await _player.play();
     } catch (_) {
-      // Fallback ramah saat offline dan audio halaman belum diunduh
       setState(() {
-        _isPlaying = true;
+        _isPlaying = false;
         _statusNote =
-            'Mode Offline: Audio ayat belum diunduh ke penyimpanan lokal.';
+            'Audio membutuhkan koneksi internet untuk streaming ayat pertama kali.';
       });
     }
   }
@@ -112,7 +121,6 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Kartu Pemutar Utama
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -134,10 +142,7 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
                 const SizedBox(height: 6),
                 Text(
                   _page.surahName,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTypography.quranStyle(fontSize: 22),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -149,9 +154,8 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
                         : AppColors.lightTextSecondary,
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
 
-                // Toggle Per Halaman vs Per Ayat
                 SegmentedButton<bool>(
                   segments: const [
                     ButtonSegment(value: true, label: Text('Per Halaman')),
@@ -163,9 +167,8 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
                     setState(() => _loopWholePage = val.first);
                   },
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
-                // Pilihan Repeat / Loop
                 Wrap(
                   spacing: 8,
                   children: [1, 3, 5, 10, -1].map((count) {
@@ -186,45 +189,54 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
                 ),
                 const SizedBox(height: 18),
 
-                // Tombol Play/Pause & Navigasi Halaman
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton.filledTonal(
-                      onPressed: widget.currentPage < 604
-                          ? () => widget.onPageChanged(widget.currentPage + 1)
-                          : null,
-                      icon: const Icon(Icons.skip_next_rounded),
-                      tooltip: 'Halaman Berikutnya',
-                    ),
-                    const SizedBox(width: 18),
-                    GestureDetector(
-                      onTap: _togglePlayPause,
-                      child: Container(
-                        width: 64,
-                        height: 64,
-                        decoration: const BoxDecoration(
-                          color: AppColors.accentSage,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          _isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 34,
+                // Kontrol Audio Normal (Rata Kiri-ke-Kanan: Sebelumnya di kiri, Play di tengah, Berikutnya di kanan)
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton.filledTonal(
+                        onPressed: widget.currentPage > 1
+                            ? () {
+                                HapticHelper.lightTap();
+                                widget.onPageChanged(widget.currentPage - 1);
+                              }
+                            : null,
+                        icon: const Icon(Icons.skip_previous_rounded),
+                        tooltip: 'Halaman Sebelumnya',
+                      ),
+                      const SizedBox(width: 20),
+                      GestureDetector(
+                        onTap: _togglePlayPause,
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: const BoxDecoration(
+                            color: AppColors.accentSage,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            _isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 34,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 18),
-                    IconButton.filledTonal(
-                      onPressed: widget.currentPage > 1
-                          ? () => widget.onPageChanged(widget.currentPage - 1)
-                          : null,
-                      icon: const Icon(Icons.skip_previous_rounded),
-                      tooltip: 'Halaman Sebelumnya',
-                    ),
-                  ],
+                      const SizedBox(width: 20),
+                      IconButton.filledTonal(
+                        onPressed: widget.currentPage < 604
+                            ? () {
+                                HapticHelper.lightTap();
+                                widget.onPageChanged(widget.currentPage + 1);
+                              }
+                            : null,
+                        icon: const Icon(Icons.skip_next_rounded),
+                        tooltip: 'Halaman Berikutnya',
+                      ),
+                    ],
+                  ),
                 ),
 
                 if (_statusNote != null) ...[
@@ -244,7 +256,6 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
 
           const SizedBox(height: 14),
 
-          // Daftar Ayat pada Halaman Ini
           Expanded(
             child: ListView.separated(
               itemCount: _page.verses.length,
@@ -296,10 +307,7 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
                           child: Text(
                             verse.arabic,
                             textDirection: TextDirection.rtl,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: AppTypography.quranStyle(fontSize: 19),
                           ),
                         ),
                       ],
