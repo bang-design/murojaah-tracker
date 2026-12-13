@@ -32,13 +32,19 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: 4. Generate folder native Android & iOS jika belum ada
+      - name: 4. Bangun 604 Halaman Asli Mushaf Madinah 15 Baris + Font KFGQPC
+        run: |
+          if [ -f "scripts/build_madani_mushaf.py" ]; then
+            python3 scripts/build_madani_mushaf.py
+          fi
+
+      - name: 5. Generate folder native Android & iOS jika belum ada
         run: |
           if [ ! -d "android" ] || [ ! -d "ios" ]; then
             flutter create --org com.murojaah.tracker --project-name murojaah_tracker --platforms=android,ios .
           fi
 
-      - name: 5. Konfigurasi izin AndroidManifest (Internet & Background Audio)
+      - name: 6. Konfigurasi izin AndroidManifest (Internet & Background Audio)
         run: |
           python3 - << 'EOF'
           path = "android/app/src/main/AndroidManifest.xml"
@@ -51,27 +57,27 @@ jobs:
                   f.write(content)
           EOF
 
-      - name: 6. Unduh dependensi Flutter
+      - name: 7. Unduh dependensi Flutter
         run: flutter pub get
 
-      - name: 7. Jalankan verifikasi kode
+      - name: 8. Jalankan verifikasi kode
         run: flutter analyze --no-fatal-infos
 
-      - name: 8. Build APK Release hemat kuota (arm64-v8a)
+      - name: 9. Build APK Release hemat kuota (arm64-v8a)
         run: flutter build apk --release --split-per-abi
 
-      - name: 9. Build App Bundle (.aab) jika diminta untuk Play Store
+      - name: 10. Build App Bundle (.aab) jika diminta untuk Play Store
         if: github.event.inputs.build_aab == 'true'
         run: flutter build appbundle --release
 
-      - name: 10. Simpan APK siap unduh
+      - name: 11. Simpan APK siap unduh
         uses: actions/upload-artifact@v4
         with:
           name: murojaah-tracker-android-arm64
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           retention-days: 14
 
-      - name: 11. Simpan AAB Play Store (jika dibuat)
+      - name: 12. Simpan AAB Play Store (jika dibuat)
         if: github.event.inputs.build_aab == 'true'
         uses: actions/upload-artifact@v4
         with:
