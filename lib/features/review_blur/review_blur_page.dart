@@ -10,11 +10,13 @@ import 'widgets/rasul_ayat_rail.dart';
 
 class ReviewBlurPage extends StatefulWidget {
   final int currentPage;
+  final bool fullScreen;
   final ValueChanged<int> onPageChanged;
 
   const ReviewBlurPage({
     super.key,
     required this.currentPage,
+    this.fullScreen = false,
     required this.onPageChanged,
   });
 
@@ -42,108 +44,111 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 68, 12, 92),
+      padding: widget.fullScreen
+          ? const EdgeInsets.fromLTRB(6, 10, 6, 10)
+          : const EdgeInsets.fromLTRB(12, 68, 12, 92),
       child: Column(
         children: [
-          Row(
-            children: [
-              GestureDetector(
-                onTap: () {
-                  HapticHelper.lightTap();
-                  setState(() => _useCurtainMode = !_useCurtainMode);
-                },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isDark
-                          ? AppColors.darkPaperBorder
-                          : AppColors.lightPaperBorder,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _useCurtainMode
-                            ? Icons.visibility_off_rounded
-                            : Icons.blur_on_rounded,
-                        size: 16,
-                        color: AppColors.accentSage,
+          if (!widget.fullScreen) ...[
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () {
+                    HapticHelper.lightTap();
+                    setState(() => _useCurtainMode = !_useCurtainMode);
+                  },
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color:
+                          isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.darkPaperBorder
+                            : AppColors.lightPaperBorder,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _useCurtainMode
-                            ? 'Mode Tutup'
-                            : 'Blur ${(_blurLevel * 100).round()}%',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _useCurtainMode
+                              ? Icons.visibility_off_rounded
+                              : Icons.blur_on_rounded,
+                          size: 16,
+                          color: AppColors.accentSage,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (!_useCurtainMode)
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape:
-                          const RoundSliderThumbShape(enabledThumbRadius: 7),
-                    ),
-                    child: Slider(
-                      value: _blurLevel,
-                      min: 0.2,
-                      max: 1.0,
-                      activeColor: AppColors.accentSage,
-                      onChanged: (v) => setState(() => _blurLevel = v),
+                        const SizedBox(width: 6),
+                        Text(
+                          _useCurtainMode
+                              ? 'Mode Tutup'
+                              : 'Blur ${(_blurLevel * 100).round()}%',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                )
-              else
-                const Spacer(),
-
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accentSage,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
-                onPressed: () async {
-                  HapticHelper.pageFlip();
-                  await MushafRepository.instance.completeMurojaahSession(
-                    widget.currentPage,
-                    resetPeeks: _sessionPeeks == 0,
-                    sessionPeeks: _sessionPeeks,
-                  );
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Murojaah Hal. ${widget.currentPage} tersimpan (${_sessionPeeks}x intip)',
+                const SizedBox(width: 8),
+                if (!_useCurtainMode)
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 3,
+                        thumbShape:
+                            const RoundSliderThumbShape(enabledThumbRadius: 7),
                       ),
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 2),
+                      child: Slider(
+                        value: _blurLevel,
+                        min: 0.2,
+                        max: 1.0,
+                        activeColor: AppColors.accentSage,
+                        onChanged: (v) => setState(() => _blurLevel = v),
+                      ),
                     ),
-                  );
-                  setState(() => _sessionPeeks = 0);
-                  if (widget.currentPage < AppConstants.totalMushafPages) {
-                    widget.onPageChanged(widget.currentPage + 1);
-                  }
-                },
-                icon: const Icon(Icons.check_rounded, size: 16),
-                label: const Text('Mutqin', style: TextStyle(fontSize: 12)),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 8),
+                  )
+                else
+                  const Spacer(),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.accentSage,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  onPressed: () async {
+                    HapticHelper.pageFlip();
+                    await MushafRepository.instance.completeMurojaahSession(
+                      widget.currentPage,
+                      resetPeeks: _sessionPeeks == 0,
+                      sessionPeeks: _sessionPeeks,
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Murojaah Hal. ${widget.currentPage} tersimpan (${_sessionPeeks}x intip)',
+                        ),
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                    setState(() => _sessionPeeks = 0);
+                    if (widget.currentPage < AppConstants.totalMushafPages) {
+                      widget.onPageChanged(widget.currentPage + 1);
+                    }
+                  },
+                  icon: const Icon(Icons.check_rounded, size: 16),
+                  label: const Text('Mutqin', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
 
           Expanded(
             child: InteractiveMushafPager(
@@ -180,11 +185,15 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                       }
                     },
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius:
+                          BorderRadius.circular(widget.fullScreen ? 12 : 20),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Mushaf15LineSheet(page: pageData),
+                          Mushaf15LineSheet(
+                            page: pageData,
+                            fullScreen: widget.fullScreen,
+                          ),
                           if (!_isPeeking)
                             if (_useCurtainMode)
                               Container(

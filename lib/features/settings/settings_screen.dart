@@ -18,6 +18,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _apiKeyController;
   late ThemeMode _selectedTheme;
   late bool _showSifrMarks;
+  bool _obscureApiKey = true;
   bool _updatingLocation = false;
   bool _testingAi = false;
   String? _aiTestStatus;
@@ -58,22 +59,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _testAiConnection() async {
     if (_testingAi) return;
     HapticHelper.lightTap();
+    final trimmedKey = _apiKeyController.text.trim();
     setState(() {
       _testingAi = true;
       _aiTestStatus = null;
     });
-    final res = await AiCoachRepository.instance
-        .testConnection(_apiKeyController.text.trim());
+    final res = await AiCoachRepository.instance.testConnection(trimmedKey);
+    if (res.success) {
+      // Otomatis simpan API key baru yang terbukti aktif agar langsung dipakai di AI Coach
+      final current = SettingsRepository.instance.current;
+      await SettingsRepository.instance.updateSettings(
+        current.copyWith(aiApiKey: trimmedKey),
+      );
+    }
     if (!mounted) return;
     setState(() {
       _testingAi = false;
       _aiTestOk = res.success;
-      _aiTestStatus = res.message;
+      _aiTestStatus = res.success
+          ? '${res.message} — API key otomatis tersimpan!'
+          : res.message;
     });
   }
 
   Future<void> _save() async {
     HapticHelper.pageFlip();
+    AiCoachRepository.instance.clearModelCache();
     final current = SettingsRepository.instance.current;
     await SettingsRepository.instance.updateSettings(
       current.copyWith(
@@ -300,32 +311,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'AI Coach API Key (Gemini Online)',
+                          'AI Coach API Key (Gemini Terbaru)',
                           style: TextStyle(
                               fontSize: 15, fontWeight: FontWeight.w700),
                         ),
                         TextButton(
                           onPressed: () {
-                            _apiKeyController.text =
-                                UserSettings.defaultGeminiApiKey;
+                            _apiKeyController.clear();
                           },
-                          child: const Text('Default'),
+                          child: const Text('Hapus'),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Mendukung Vertex AI Express Key (AQ...), Google AI Studio Key (AIza...), dan OpenAI Key (sk-...).',
+                      'Mendukung Google AI Studio Key baru (AIza...) dengan Gemini 3.5 Flash Lite + auto-detect model aktif, Vertex AI (AQ...), dan OpenAI (sk-...).',
                       style: TextStyle(fontSize: 12, color: secondaryText),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _apiKeyController,
-                      obscureText: true,
+                      obscureText: _obscureApiKey,
                       decoration: InputDecoration(
-                        labelText: 'Vertex / Gemini / OpenAI API Key',
+                        labelText: 'Gemini AI Studio / Vertex / OpenAI Key',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
+                        ),
+                        suffixIcon: IconButton(
+                          tooltip: _obscureApiKey ? 'Tampilkan' : 'Sembunyikan',
+                          icon: Icon(
+                            _obscureApiKey
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 19,
+                          ),
+                          onPressed: () =>
+                              setState(() => _obscureApiKey = !_obscureApiKey),
                         ),
                       ),
                     ),
@@ -343,7 +364,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               )
                             : const Icon(Icons.bolt_rounded, size: 18),
                         label: Text(_testingAi
-                            ? 'Menguji Koneksi Gemini...'
+                            ? 'Menguji & Mendeteksi Model Gemini...'
                             : 'Tes Koneksi AI Sekarang'),
                       ),
                     ),
@@ -386,15 +407,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.verified_rounded,
-                            size: 18, color: AppColors.accentSage),
-                        SizedBox(width: 8),
-                        Text(
-                          'Lisensi & Sumber Teks Mushaf (KFGQPC)',
-                          style: TextStyle(
-                              fontSize: 14.5, fontWeight: FontWeight.w700),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset(
+                            'assets/images/app_logo.png',
+                            width: 28,
+                            height: 28,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(Icons.verified_rounded,
+                                    size: 20, color: AppColors.accentSage),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Murojaah Tracker • Lisensi Mushaf (KFGQPC)',
+                            style: TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ],
                     ),

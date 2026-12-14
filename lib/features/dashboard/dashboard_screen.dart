@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/haptic_helper.dart';
@@ -20,12 +21,31 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0; // Default: Beranda Hub
   late int _currentPage;
-  bool _focusMode = false;
+  bool _fullScreen = false;
 
   @override
   void initState() {
     super.initState();
     _currentPage = SettingsRepository.instance.current.lastOpenedPage;
+  }
+
+  @override
+  void dispose() {
+    if (_fullScreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+    super.dispose();
+  }
+
+  void _setFullScreen(bool enabled) {
+    if (_fullScreen == enabled) return;
+    HapticHelper.lightTap();
+    setState(() => _fullScreen = enabled);
+    if (enabled) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
   }
 
   void _updatePage(int newPage) {
@@ -80,33 +100,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageInfo = MushafRepository.instance.getPageSync(_currentPage);
+    final supportsFullScreen = _selectedIndex == 1 || _selectedIndex == 3;
+    final isFullScreenActive = _fullScreen && supportsFullScreen;
 
     final pages = <Widget>[
       HomeHubPage(
         onOpenTab: (idx) {
           HapticHelper.lightTap();
-          setState(() {
-            _selectedIndex = idx;
-            _focusMode = false;
-          });
+          _setFullScreen(false);
+          setState(() => _selectedIndex = idx);
         },
         onOpenTabWithPage: (idx, page) {
           HapticHelper.lightTap();
           _updatePage(page);
-          setState(() {
-            _selectedIndex = idx;
-            _focusMode = false;
-          });
+          _setFullScreen(false);
+          setState(() => _selectedIndex = idx);
         },
       ),
       MemorizePage(
         currentPage: _currentPage,
-        focusMode: _focusMode,
+        fullScreen: isFullScreenActive,
         onPageChanged: _updatePage,
-        onToggleFocusMode: () {
-          HapticHelper.lightTap();
-          setState(() => _focusMode = !_focusMode);
-        },
       ),
       AudioMurojaahPage(
         currentPage: _currentPage,
@@ -114,14 +128,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       ReviewBlurPage(
         currentPage: _currentPage,
+        fullScreen: isFullScreenActive,
         onPageChanged: _updatePage,
       ),
     ];
 
-    final showTopOverlay = _selectedIndex != 0 && !_focusMode;
+    final isHomeTab = _selectedIndex == 0;
+    final showTopOverlay = !isHomeTab && !isFullScreenActive;
 
     return Scaffold(
       body: SafeArea(
+        top: !isFullScreenActive && !isHomeTab,
+        bottom: !isFullScreenActive && !isHomeTab,
         child: Stack(
           children: [
             IndexedStack(
@@ -129,7 +147,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: pages,
             ),
 
-            // Top Floating Header hanya muncul di tab Mushaf (Hafalan, Audio, Blur)
+            // Top Floating Header hanya muncul di tab Mushaf (Hafalan, Audio, Blur) saat tidak Full Screen
             if (showTopOverlay)
               Positioned(
                 top: 8,
@@ -179,38 +197,126 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
 
-                    IconButton.filledTonal(
-                      style: IconButton.styleFrom(
-                        backgroundColor: (isDark
-                                ? AppColors.darkSurface
-                                : AppColors.lightSurface)
-                            .withValues(alpha: 0.92),
-                      ),
-                      onPressed: () {
-                        HapticHelper.lightTap();
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => StatsScreen(
-                              onSelectPageForReview: (pageNum) {
-                                Navigator.of(context).pop();
-                                _updatePage(pageNum);
-                                setState(() => _selectedIndex = 3);
-                              },
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Tombol Full Screen Nyata (khusus tab Hafalan & Blur)
+                        if (supportsFullScreen) ...[
+                          IconButton.filledTonal(
+                            style: IconButton.styleFrom(
+                              backgroundColor: (isDark
+                                      ? AppColors.darkSurface
+                                      : AppColors.lightSurface)
+                                  .withValues(alpha: 0.94),
+                              side: BorderSide(
+                                color: isDark
+                                    ? AppColors.darkPaperBorder
+                                    : AppColors.lightPaperBorder,
+                              ),
+                            ),
+                            onPressed: () => _setFullScreen(true),
+                            icon: const Icon(
+                              Icons.fullscreen_rounded,
+                              size: 21,
+                              color: AppColors.accentSage,
+                            ),
+                            tooltip: 'Layar Penuh',
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        IconButton.filledTonal(
+                          style: IconButton.styleFrom(
+                            backgroundColor: (isDark
+                                    ? AppColors.darkSurface
+                                    : AppColors.lightSurface)
+                                .withValues(alpha: 0.94),
+                            side: BorderSide(
+                              color: isDark
+                                  ? AppColors.darkPaperBorder
+                                  : AppColors.lightPaperBorder,
                             ),
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.insights_rounded, size: 20),
-                      tooltip: 'Statistik 30 Juz',
+                          onPressed: () {
+                            HapticHelper.lightTap();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => StatsScreen(
+                                  onSelectPageForReview: (pageNum) {
+                                    Navigator.of(context).pop();
+                                    _updatePage(pageNum);
+                                    setState(() => _selectedIndex = 3);
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.insights_rounded, size: 20),
+                          tooltip: 'Statistik 30 Juz',
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
 
-            // Floating Bottom Navigation Pill (4 Tab: Beranda, Hafalan, Audio, Blur)
-            if (!_focusMode)
+            // Tombol Keluar Full Screen nyata yang jelas & mudah ditekan saat mode Layar Penuh aktif
+            if (isFullScreenActive)
               Positioned(
-                bottom: 14,
+                right: 14,
+                bottom: 18,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () => _setFullScreen(false),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: (isDark
+                                ? AppColors.darkSurface
+                                : AppColors.lightSurface)
+                            .withValues(alpha: 0.90),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: AppColors.accentSage.withValues(alpha: 0.55),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.fullscreen_exit_rounded,
+                            size: 18,
+                            color: AppColors.accentSage,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Keluar',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.accentSage,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+            // Floating Bottom Navigation Pill (4 Tab: Beranda, Hafalan, Audio, Blur)
+            if (!isFullScreenActive)
+              Positioned(
+                bottom: isHomeTab ? MediaQuery.paddingOf(context).bottom + 14 : 14,
                 left: 16,
                 right: 16,
                 child: Container(
@@ -244,6 +350,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         selected: _selectedIndex == 0,
                         onTap: () {
                           HapticHelper.lightTap();
+                          _setFullScreen(false);
                           setState(() => _selectedIndex = 0);
                         },
                       ),
@@ -262,6 +369,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         selected: _selectedIndex == 2,
                         onTap: () {
                           HapticHelper.lightTap();
+                          _setFullScreen(false);
                           setState(() => _selectedIndex = 2);
                         },
                       ),

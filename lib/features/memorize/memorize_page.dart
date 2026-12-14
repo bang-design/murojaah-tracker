@@ -8,16 +8,14 @@ import 'widgets/mushaf_15_line_sheet.dart';
 
 class MemorizePage extends StatefulWidget {
   final int currentPage;
-  final bool focusMode;
+  final bool fullScreen;
   final ValueChanged<int> onPageChanged;
-  final VoidCallback onToggleFocusMode;
 
   const MemorizePage({
     super.key,
     required this.currentPage,
-    required this.focusMode,
+    required this.fullScreen,
     required this.onPageChanged,
-    required this.onToggleFocusMode,
   });
 
   @override
@@ -74,88 +72,83 @@ class _MemorizePageState extends State<MemorizePage> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: widget.onToggleFocusMode,
-      child: Stack(
-        children: [
-          InteractiveMushafPager(
-            currentPage: widget.currentPage,
-            onPageChanged: widget.onPageChanged,
-            showZoomControls: !widget.focusMode,
-            pagePadding: EdgeInsets.fromLTRB(
-              12,
-              widget.focusMode ? 12 : 68,
-              12,
-              widget.focusMode ? 16 : 92,
+    return Stack(
+      children: [
+        InteractiveMushafPager(
+          currentPage: widget.currentPage,
+          onPageChanged: widget.onPageChanged,
+          showZoomControls: !widget.fullScreen,
+          pagePadding: widget.fullScreen
+              ? const EdgeInsets.fromLTRB(6, 10, 6, 10)
+              : const EdgeInsets.fromLTRB(12, 68, 12, 92),
+          pageBuilder: (context, pageData) {
+            return Mushaf15LineSheet(
+              page: pageData,
+              fullScreen: widget.fullScreen,
+              highlightedLine: _highlightedLine,
+              onLineTap: (lineNum) {
+                HapticHelper.lightTap();
+                setState(() {
+                  _highlightedLine =
+                      _highlightedLine == lineNum ? null : lineNum;
+                });
+              },
+            );
+          },
+        ),
+
+        // Tombol Tandai Hafal cepat di pojok kanan bawah di atas nav
+        if (!widget.fullScreen)
+          Positioned(
+            right: 18,
+            bottom: 96,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: _isCurrentMemorized
+                    ? AppColors.statusMutqin
+                    : AppColors.accentSage,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
+              onPressed: _toggleMemorized,
+              icon: Icon(
+                _isCurrentMemorized
+                    ? Icons.check_circle_rounded
+                    : Icons.bookmark_add_rounded,
+                size: 16,
+              ),
+              label: Text(
+                _isCurrentMemorized ? 'Sudah Hafal' : 'Tandai Hafal',
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
-            pageBuilder: (context, pageData) {
-              return Mushaf15LineSheet(
-                page: pageData,
-                highlightedLine: _highlightedLine,
-                onLineTap: (lineNum) {
-                  HapticHelper.lightTap();
-                  setState(() {
-                    _highlightedLine =
-                        _highlightedLine == lineNum ? null : lineNum;
-                  });
-                },
-              );
-            },
           ),
 
-          // Tombol Tandai Hafal cepat di pojok kanan bawah di atas nav
-          if (!widget.focusMode)
-            Positioned(
-              right: 18,
-              bottom: 96,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: _isCurrentMemorized
-                      ? AppColors.statusMutqin
-                      : AppColors.accentSage,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        if (_highlightedLine != null && !widget.fullScreen)
+          Positioned(
+            top: 76,
+            left: 24,
+            child: GestureDetector(
+              onTap: () => setState(() => _highlightedLine = null),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.accentSage,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                onPressed: _toggleMemorized,
-                icon: Icon(
-                  _isCurrentMemorized
-                      ? Icons.check_circle_rounded
-                      : Icons.bookmark_add_rounded,
-                  size: 16,
-                ),
-                label: Text(
-                  _isCurrentMemorized ? 'Sudah Hafal' : 'Tandai Hafal',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-            ),
-
-          if (_highlightedLine != null && !widget.focusMode)
-            Positioned(
-              top: 76,
-              left: 24,
-              child: GestureDetector(
-                onTap: () => setState(() => _highlightedLine = null),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentSage,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    'Fokus Baris $_highlightedLine • Ketuk untuk reset',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                child: Text(
+                  'Fokus Baris $_highlightedLine • Ketuk untuk reset',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

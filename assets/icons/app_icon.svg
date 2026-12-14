@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Murojaah Tracker App Icon</title>
+  <desc id="desc">Open Qur'an and progress ring on an emerald green rounded square, with a simple mihrab arch accent and no star motifs.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#087A58"/><stop offset="1" stop-color="#064B3D"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8E7B2"/><stop offset=".55" stop-color="#D7AD58"/><stop offset="1" stop-color="#F3D991"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFDF5"/><stop offset="1" stop-color="#F1E8D3"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="8"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="101" fill="none" stroke="#DDBB70" stroke-opacity=".42" stroke-width="2"/>
+  <!-- Ornamen mihrab sederhana, tanpa motif bintang -->
+  <path d="M142 185 V151 C142 88 193 48 256 48 C319 48 370 88 370 151 V185" fill="none" stroke="url(#gold)" stroke-opacity=".24" stroke-width="5" stroke-linecap="round"/>
+  <path d="M164 184 V153 C164 103 204 70 256 70 C308 70 348 103 348 153 V184" fill="none" stroke="url(#gold)" stroke-opacity=".13" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="256" cy="255" r="151" fill="none" stroke="#F6EBD0" stroke-opacity=".18" stroke-width="15"/>
+  <circle cx="256" cy="255" r="151" fill="none" stroke="url(#gold)" stroke-width="15" stroke-linecap="round" stroke-dasharray="720 230" transform="rotate(-90 256 255)"/>
+  <circle cx="256" cy="104" r="9" fill="#FFF4D5" stroke="#D9B45F" stroke-width="4"/>
+  <g filter="url(#shadow)">
+    <path d="M256 225 C220 196 166 191 119 211 L119 331 C169 310 219 318 256 350Z" fill="url(#paper)" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M256 225 C292 196 346 191 393 211 L393 331 C343 310 293 318 256 350Z" fill="url(#paper)" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M256 225 L256 350" fill="none" stroke="#C9A45B" stroke-width="5"/>
+    <path d="M139 235 C177 222 211 227 237 245 M139 259 C177 246 211 251 237 269 M139 283 C177 270 211 275 237 293" fill="none" stroke="#B8A77E" stroke-width="5" stroke-linecap="round" opacity=".78"/>
+    <path d="M275 245 C301 227 335 222 373 235 M275 269 C301 251 335 246 373 259 M275 293 C301 275 335 270 373 283" fill="none" stroke="#B8A77E" stroke-width="5" stroke-linecap="round" opacity=".78"/>
+    <path d="M109 342 C165 319 217 330 256 360 C295 330 347 319 403 342" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <circle cx="365" cy="365" r="35" fill="#087A58" stroke="url(#gold)" stroke-width="7"/>
+  <path d="M348 365 L360 377 L383 351" fill="none" stroke="#FFF8E7" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M92 420 C174 456 338 456 420 420" fill="none" stroke="#F2D58E" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>
+</svg>

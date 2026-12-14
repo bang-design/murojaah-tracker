@@ -24,8 +24,17 @@ class AiCoachRepository {
   AiCoachRepository._();
   static final AiCoachRepository instance = AiCoachRepository._();
 
+  // Cache endpoint yang terbukti aktif per API key agar balasan berikutnya langsung cepat
+  final Map<String, (String label, String baseUrl)> _workingEndpointCache = {};
+
+  void clearModelCache() {
+    _workingEndpointCache.clear();
+  }
+
   Future<AiConnectionTestResult> testConnection(String rawApiKey) async {
     final apiKey = rawApiKey.trim();
+    _workingEndpointCache.remove(apiKey);
+
     if (apiKey.isEmpty) {
       return const AiConnectionTestResult(
         success: false,
@@ -45,7 +54,7 @@ class AiCoachRepository {
         return AiConnectionTestResult(
           success: true,
           providerLabel: res.message!.sourceLabel ?? 'OpenAI Online',
-          message: 'Terhubung! Balasan: ${res.message!.text}',
+          message: 'Terhubung! (${res.message!.sourceLabel})',
         );
       }
       return AiConnectionTestResult(
@@ -70,7 +79,7 @@ class AiCoachRepository {
     }
     return AiConnectionTestResult(
       success: false,
-      providerLabel: apiKey.startsWith('AQ.') ? 'Vertex AI Express' : 'Gemini API',
+      providerLabel: apiKey.startsWith('AQ.') ? 'Vertex AI Express' : 'Gemini AI Studio',
       message: res.lastError ?? 'Gagal terhubung ke server Gemini.',
     );
   }
@@ -195,7 +204,6 @@ class AiCoachRepository {
       }
 
       if (contents.isNotEmpty && contents.last['role'] == role) {
-        // Gabungkan jika ada 2 pesan berurutan dengan role sama
         final parts = contents.last['parts'] as List<dynamic>;
         final prevText = (parts.first as Map<String, dynamic>)['text'] as String;
         (parts.first as Map<String, dynamic>)['text'] = '$prevText\n$text';
@@ -228,6 +236,192 @@ class AiCoachRepository {
     return contents;
   }
 
+  /// Deteksi otomatis model aktif langsung dari API key Google AI Studio
+  /// sehingga aplikasi tidak pernah macet HTTP 404 ketika Google mengganti versi model.
+  Future<List<(String label, String baseUrl)>> _discoverAiStudioModels(
+    String apiKey,
+  ) async {
+    try {
+      final encodedKey = Uri.encodeQueryComponent(apiKey);
+      final uri = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models?key=$encodedKey&pageSize=100',
+      );
+      final res = await http
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200) return const [];
+
+      final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+      final rawModels = decoded['models'] as List<dynamic>? ?? const [];
+
+      final candidates = <(int score, String label, String baseUrl)>[];
+
+      for (final item in rawModels) {
+        if (item is! Map<String, dynamic>) continue;
+        final fullName = (item['name'] as String? ?? '').trim(); // e.g. models/gemini-3.5-flash-lite
+        if (!fullName.startsWith('models/')) continue;
+
+        final methods = (item['supportedGenerationMethods'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const <String>[];
+        if (!methods.contains('generateContent')) continue;
+
+        final modelId = fullName.substring('models/'.length).toLowerCase();
+        if (!modelId.contains('gemini')) continue;
+        if (modelId.contains('embedding') ||
+            modelId.contains('imagen') ||
+            modelId.contains('veo') ||
+            modelId.contains('tts') ||
+            modelId.contains('audio') ||
+            modelId.contains('aqa') ||
+            modelId.contains('robotics') ||
+            modelId.contains('computer-use') ||
+            modelId.contains('live')) {
+          continue;
+        }
+
+        // Beri skor prioritas: 3.5/3.0 flash-lite & flash paling atas
+        int score = 0;
+        if (modelId.contains('3.5')) {
+          score += 500;
+        } else if (modelId.contains('3.0') || modelId.contains('gemini-3')) {
+          score += 400;
+        } else if (modelId.contains('2.5')) {
+          score += 250;
+        } else if (modelId.contains('latest')) {
+          score += 350;
+        }
+
+        if (modelId.contains('flash-lite')) {
+          score += 120;
+        } else if (modelId.contains('flash')) {
+          score += 90;
+        } else if (modelId.contains('pro')) {
+          score += 50;
+        }
+
+        if (modelId.contains('exp') || modelId.contains('preview')) {
+          score -= 15;
+        }
+
+        final displayName =
+            (item['displayName'] as String?)?.trim().isNotEmpty == true
+                ? (item['displayName'] as String).trim()
+                : modelId;
+
+        candidates.add((
+          score,
+          'AI Studio • $displayName',
+          'https://generativelanguage.googleapis.com/v1beta/$fullName:generateContent',
+        ));
+      }
+
+      candidates.sort((a, b) => b.$1.compareTo(a.$1));
+      return candidates.take(4).map((e) => (e.$2, e.$3)).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<_OnlineAttemptResult> _postGeminiEndpoint({
+    required String apiKey,
+    required String label,
+    required String baseUrl,
+    required String systemPrompt,
+    required List<Map<String, dynamic>> contents,
+  }) async {
+    try {
+      final encodedKey = Uri.encodeQueryComponent(apiKey);
+      final uri = Uri.parse('$baseUrl?key=$encodedKey');
+      final res = await http
+          .post(
+            uri,
+            headers: const {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({
+              'systemInstruction': {
+                'role': 'system',
+                'parts': [
+                  {'text': systemPrompt}
+                ]
+              },
+              'contents': contents,
+              'generationConfig': {
+                'temperature': 0.75,
+                'maxOutputTokens': 1024,
+              },
+            }),
+          )
+          .timeout(const Duration(seconds: 22));
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final candidates = decoded['candidates'] as List<dynamic>?;
+        if (candidates != null && candidates.isNotEmpty) {
+          final content =
+              candidates.first['content'] as Map<String, dynamic>?;
+          final parts = content?['parts'] as List<dynamic>?;
+          if (parts != null && parts.isNotEmpty) {
+            final buffer = StringBuffer();
+            for (final p in parts) {
+              final piece = (p as Map<String, dynamic>)['text'] as String?;
+              if (piece != null) buffer.write(piece);
+            }
+            var rawText = buffer.toString().trim();
+            if (rawText.isNotEmpty) {
+              int? recPage;
+              final tagMatch =
+                  RegExp(r'\[HALAMAN\s*:\s*(\d+)\]', caseSensitive: false)
+                      .firstMatch(rawText);
+              if (tagMatch != null) {
+                final parsed = int.tryParse(tagMatch.group(1) ?? '');
+                if (parsed != null && parsed >= 1 && parsed <= 604) {
+                  recPage = parsed;
+                }
+                rawText = rawText.replaceAll(tagMatch.group(0)!, '').trim();
+              }
+              return _OnlineAttemptResult(
+                message: ChatMessage(
+                  text: rawText,
+                  isUser: false,
+                  timestamp: DateTime.now(),
+                  recommendedPage: recPage,
+                  sourceLabel: label,
+                  isOnline: true,
+                ),
+              );
+            }
+          }
+        }
+        return _OnlineAttemptResult(
+          lastError: 'Respons kosong dari $label.',
+          statusCode: 200,
+        );
+      } else {
+        String detail = 'HTTP ${res.statusCode}';
+        try {
+          final errJson = jsonDecode(res.body) as Map<String, dynamic>;
+          final errObj = errJson['error'];
+          if (errObj is Map<String, dynamic> && errObj['message'] != null) {
+            detail = 'HTTP ${res.statusCode}: ${errObj['message']}';
+          }
+        } catch (_) {}
+        return _OnlineAttemptResult(
+          lastError: '$label -> $detail',
+          statusCode: res.statusCode,
+        );
+      }
+    } catch (e) {
+      return _OnlineAttemptResult(
+        lastError: 'Koneksi internet bermasalah / timeout ($e)',
+      );
+    }
+  }
+
   Future<_OnlineAttemptResult> _tryGoogleGeminiOnline({
     required String apiKey,
     required String systemPrompt,
@@ -237,115 +431,90 @@ class AiCoachRepository {
     final contents = _buildNormalizedGeminiContents(history, prompt);
     final isVertexExpressKey = apiKey.startsWith('AQ.');
 
-    // Urutan endpoint & model disesuaikan dengan tipe API key:
-    // - AQ.* -> Vertex AI Express Mode (aiplatform.googleapis.com) terlebih dahulu
-    // - AIza* -> Google AI Studio (generativelanguage.googleapis.com) terlebih dahulu
+    // 1. Jika endpoint untuk key ini sudah pernah berhasil sebelumnya, langsung pakai!
+    final cached = _workingEndpointCache[apiKey];
+    if (cached != null) {
+      final cachedAttempt = await _postGeminiEndpoint(
+        apiKey: apiKey,
+        label: cached.$1,
+        baseUrl: cached.$2,
+        systemPrompt: systemPrompt,
+        contents: contents,
+      );
+      if (cachedAttempt.message != null) return cachedAttempt;
+      _workingEndpointCache.remove(apiKey);
+    }
+
+    // 2. Daftar prioritas terbaru (Gemini 3.5 Flash Lite & model terbaru)
     final endpoints = isVertexExpressKey
         ? const [
-            ('Vertex AI • Gemini 2.5 Flash',
-                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent'),
+            ('Vertex AI • Gemini 3.5 Flash Lite',
+                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash-lite:generateContent'),
+            ('Vertex AI • Gemini 3.5 Flash',
+                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash:generateContent'),
             ('Vertex AI • Gemini 2.5 Flash Lite',
                 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent'),
-            ('Vertex AI • Gemini 2.0 Flash',
-                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash-001:generateContent'),
-            ('Vertex AI Beta • Gemini 2.5 Flash',
-                'https://aiplatform.googleapis.com/v1beta1/publishers/google/models/gemini-2.5-flash:generateContent'),
-            ('Gemini AI Studio • 2.5 Flash',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'),
-          ]
-        : const [
-            ('Gemini 2.5 Flash',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'),
-            ('Gemini 2.5 Flash Lite',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent'),
-            ('Gemini 2.0 Flash',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent'),
             ('Vertex AI • Gemini 2.5 Flash',
                 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent'),
+            ('Vertex AI • Gemini 2.0 Flash',
+                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash-001:generateContent'),
+          ]
+        : const [
+            ('Gemini 3.5 Flash Lite',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent'),
+            ('Gemini 3.5 Flash',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent'),
+            ('Gemini Flash Lite Latest',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent'),
+            ('Gemini Flash Latest',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent'),
+            ('Gemini 3 Flash Preview',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent'),
+            ('Gemini 2.5 Flash Lite',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent'),
           ];
 
+    final triedUrls = <String>{};
     String? lastError;
 
     for (final (label, baseUrl) in endpoints) {
-      try {
-        final encodedKey = Uri.encodeQueryComponent(apiKey);
-        final uri = Uri.parse('$baseUrl?key=$encodedKey');
-        final res = await http
-            .post(
-              uri,
-              headers: const {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-              },
-              body: jsonEncode({
-                'systemInstruction': {
-                  'role': 'system',
-                  'parts': [
-                    {'text': systemPrompt}
-                  ]
-                },
-                'contents': contents,
-                'generationConfig': {
-                  'temperature': 0.75,
-                  'maxOutputTokens': 1024,
-                },
-              }),
-            )
-            .timeout(const Duration(seconds: 22));
+      triedUrls.add(baseUrl);
+      final attempt = await _postGeminiEndpoint(
+        apiKey: apiKey,
+        label: label,
+        baseUrl: baseUrl,
+        systemPrompt: systemPrompt,
+        contents: contents,
+      );
+      if (attempt.message != null) {
+        _workingEndpointCache[apiKey] = (label, baseUrl);
+        return attempt;
+      }
+      lastError = attempt.lastError;
+      // Jika API key benar-benar invalid (401/403), tidak perlu terus mencoba model lain di host sama
+      if (attempt.statusCode == 401 || attempt.statusCode == 403) {
+        break;
+      }
+    }
 
-        if (res.statusCode == 200) {
-          final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-          final candidates = decoded['candidates'] as List<dynamic>?;
-          if (candidates != null && candidates.isNotEmpty) {
-            final content =
-                candidates.first['content'] as Map<String, dynamic>?;
-            final parts = content?['parts'] as List<dynamic>?;
-            if (parts != null && parts.isNotEmpty) {
-              final buffer = StringBuffer();
-              for (final p in parts) {
-                final piece = (p as Map<String, dynamic>)['text'] as String?;
-                if (piece != null) buffer.write(piece);
-              }
-              var rawText = buffer.toString().trim();
-              if (rawText.isNotEmpty) {
-                int? recPage;
-                final tagMatch =
-                    RegExp(r'\[HALAMAN\s*:\s*(\d+)\]', caseSensitive: false)
-                        .firstMatch(rawText);
-                if (tagMatch != null) {
-                  final parsed = int.tryParse(tagMatch.group(1) ?? '');
-                  if (parsed != null && parsed >= 1 && parsed <= 604) {
-                    recPage = parsed;
-                  }
-                  rawText = rawText.replaceAll(tagMatch.group(0)!, '').trim();
-                }
-                return _OnlineAttemptResult(
-                  message: ChatMessage(
-                    text: rawText,
-                    isUser: false,
-                    timestamp: DateTime.now(),
-                    recommendedPage: recPage,
-                    sourceLabel: label,
-                    isOnline: true,
-                  ),
-                );
-              }
-            }
-          }
-          lastError = 'Respons kosong dari $label.';
-        } else {
-          String detail = 'HTTP ${res.statusCode}';
-          try {
-            final errJson = jsonDecode(res.body) as Map<String, dynamic>;
-            final errObj = errJson['error'];
-            if (errObj is Map<String, dynamic> && errObj['message'] != null) {
-              detail = 'HTTP ${res.statusCode}: ${errObj['message']}';
-            }
-          } catch (_) {}
-          lastError = '$label -> $detail';
+    // 3. Auto-Discovery dinamis khusus Google AI Studio (AIza...) jika daftar statis terkena 404
+    if (!isVertexExpressKey) {
+      final discovered = await _discoverAiStudioModels(apiKey);
+      for (final (label, baseUrl) in discovered) {
+        if (triedUrls.contains(baseUrl)) continue;
+        triedUrls.add(baseUrl);
+        final attempt = await _postGeminiEndpoint(
+          apiKey: apiKey,
+          label: label,
+          baseUrl: baseUrl,
+          systemPrompt: systemPrompt,
+          contents: contents,
+        );
+        if (attempt.message != null) {
+          _workingEndpointCache[apiKey] = (label, baseUrl);
+          return attempt;
         }
-      } catch (e) {
-        lastError = 'Koneksi internet bermasalah / timeout ($e)';
+        lastError = attempt.lastError;
       }
     }
 
@@ -422,6 +591,7 @@ class AiCoachRepository {
       }
       return _OnlineAttemptResult(
         lastError: 'OpenAI HTTP ${res.statusCode}',
+        statusCode: res.statusCode,
       );
     } catch (e) {
       return _OnlineAttemptResult(lastError: 'Gagal koneksi OpenAI ($e)');
@@ -453,14 +623,14 @@ class AiCoachRepository {
         normalized.contains('juz');
 
     final errorNote = onlineError != null
-        ? '\n\n_Catatan koneksi Gemini Online: ${onlineError.length > 140 ? "${onlineError.substring(0, 140)}..." : onlineError}_'
+        ? '\n\n_Catatan koneksi Gemini Online: ${onlineError.length > 160 ? "${onlineError.substring(0, 160)}..." : onlineError}_'
         : '';
 
     if (!isTahfidzQuery) {
       return ChatMessage(
         text:
             'Saat ini koneksi ke **Gemini AI Online** belum terhubung, sehingga pertanyaan umum belum bisa dijawab secara bebas.\n\n'
-            'Pastikan internet aktif lalu cek tombol **Tes Koneksi AI** di menu **Pengaturan**.'
+            'Pastikan internet aktif lalu cek tombol **Tes Koneksi AI Sekarang** di menu **Pengaturan**.'
             '$errorNote',
         isUser: false,
         timestamp: DateTime.now(),
@@ -558,6 +728,11 @@ class AiCoachRepository {
 class _OnlineAttemptResult {
   final ChatMessage? message;
   final String? lastError;
+  final int? statusCode;
 
-  const _OnlineAttemptResult({this.message, this.lastError});
+  const _OnlineAttemptResult({
+    this.message,
+    this.lastError,
+    this.statusCode,
+  });
 }

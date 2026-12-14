@@ -166,11 +166,15 @@ class _HomeHubPageState extends State<HomeHubPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-    final border =
-        isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder;
+    final surface = (isDark ? AppColors.darkSurface : AppColors.lightSurface)
+        .withValues(alpha: isDark ? 0.84 : 0.88);
+    final border = isDark
+        ? AppColors.darkPaperBorder.withValues(alpha: 0.85)
+        : const Color(0xFFD5C49E).withValues(alpha: 0.72);
     final secondaryText =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final topInset = MediaQuery.paddingOf(context).top;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return ValueListenableBuilder<UserSettings>(
       valueListenable: SettingsRepository.instance.notifier,
@@ -193,10 +197,55 @@ class _HomeHubPageState extends State<HomeHubPage> {
         final todayMurojaahProgress =
             (_todayMurojaahCount / murojaahTarget).clamp(0.0, 1.0);
 
-        return RefreshIndicator(
-          onRefresh: _refreshStats,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            // Latar Belakang Mihrab Hijau Emas Elegan (Full Edge-to-Edge)
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/home_bg_mihrab.png',
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                errorBuilder: (context, error, stackTrace) => DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.darkBackground
+                        : AppColors.lightBackground,
+                  ),
+                ),
+              ),
+            ),
+
+            // Lapisan adaptif halus agar teks & kartu selalu nyaman dibaca
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: isDark
+                        ? [
+                            const Color(0xFF0E1714).withValues(alpha: 0.72),
+                            const Color(0xFF0E1714).withValues(alpha: 0.84),
+                          ]
+                        : [
+                            const Color(0xFFFBF8F1).withValues(alpha: 0.14),
+                            const Color(0xFFFBF8F1).withValues(alpha: 0.28),
+                          ],
+                  ),
+                ),
+              ),
+            ),
+
+            RefreshIndicator(
+              onRefresh: _refreshStats,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  topInset + 16,
+                  16,
+                  bottomInset + 108,
+                ),
             children: [
               // 1. Kartu Profil Penghafal + Streak + Tombol Cepat Ganti Tema
               Container(
@@ -211,17 +260,28 @@ class _HomeHubPageState extends State<HomeHubPage> {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: AppColors.accentSage.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.auto_stories_rounded,
-                            color: AppColors.accentSage,
-                            size: 24,
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: Image.asset(
+                            'assets/images/app_logo.png',
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: AppColors.accentSage
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: const Icon(
+                                Icons.auto_stories_rounded,
+                                color: AppColors.accentSage,
+                                size: 24,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -618,9 +678,21 @@ class _HomeHubPageState extends State<HomeHubPage> {
               const SizedBox(height: 18),
 
               // 4. Pintu Masuk 3 Fitur Utama
-              const Text(
-                'Mode Utama Mushaf',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: border),
+                  ),
+                  child: const Text(
+                    'Mode Utama Mushaf',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               Row(
@@ -660,9 +732,21 @@ class _HomeHubPageState extends State<HomeHubPage> {
               const SizedBox(height: 18),
 
               // 5. Grid Menu Pendukung Lengkap
-              const Text(
-                'Pendukung & Analisis',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: border),
+                  ),
+                  child: const Text(
+                    'Pendukung & Analisis',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               GridView.count(
@@ -754,8 +838,10 @@ class _HomeHubPageState extends State<HomeHubPage> {
                   ),
                 ],
               ),
-            ],
-          ),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );
@@ -841,12 +927,13 @@ class _PrimaryFeatureCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+          color: (isDark ? AppColors.darkSurface : AppColors.lightSurface)
+              .withValues(alpha: isDark ? 0.84 : 0.88),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isDark
-                ? AppColors.darkPaperBorder
-                : AppColors.lightPaperBorder,
+                ? AppColors.darkPaperBorder.withValues(alpha: 0.85)
+                : const Color(0xFFD5C49E).withValues(alpha: 0.72),
           ),
         ),
         child: Column(
@@ -912,12 +999,13 @@ class _SupportMenuTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+          color: (isDark ? AppColors.darkSurface : AppColors.lightSurface)
+              .withValues(alpha: isDark ? 0.84 : 0.88),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isDark
-                ? AppColors.darkPaperBorder
-                : AppColors.lightPaperBorder,
+                ? AppColors.darkPaperBorder.withValues(alpha: 0.85)
+                : const Color(0xFFD5C49E).withValues(alpha: 0.72),
           ),
         ),
         child: Row(
