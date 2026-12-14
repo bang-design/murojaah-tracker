@@ -1,18 +1,35 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/quran_text_sanitizer.dart';
 import '../../../data/models/mushaf_page.dart';
-import '../../../data/models/user_settings.dart';
 import '../../../data/repositories/settings_repository.dart';
 
+enum _LineLayoutMode { scaleDown, centered, justified }
+
+class _LineLayoutDecision {
+  final _LineLayoutMode mode;
+  final List<String> tokens;
+
+  const _LineLayoutDecision({
+    required this.mode,
+    required this.tokens,
+  });
+}
+
 class Mushaf15LineSheet extends StatelessWidget {
+  static final LinkedHashMap<String, _LineLayoutDecision> _layoutCache =
+      LinkedHashMap<String, _LineLayoutDecision>();
+  static const int _maxLayoutCacheEntries = 600;
+
   final MushafPage page;
   final int? highlightedLine;
   final ValueChanged<int>? onLineTap;
   final bool fullScreen;
   final VoidCallback? onExitFullScreen;
   final bool compactMode;
+  final bool connectSpine;
 
   const Mushaf15LineSheet({
     super.key,
@@ -22,9 +39,10 @@ class Mushaf15LineSheet extends StatelessWidget {
     this.fullScreen = false,
     this.onExitFullScreen,
     this.compactMode = false,
+    this.connectSpine = true,
   });
 
-  bool _isStandaloneMarkToken(String token) {
+  static bool _isStandaloneMarkToken(String token) {
     if (token.isEmpty) return false;
     for (final rune in token.runes) {
       // Tanda waqaf / rub el hizb / sajdah / combining marks Arab (U+06D6..U+06ED)
@@ -36,7 +54,7 @@ class Mushaf15LineSheet extends StatelessWidget {
     return true;
   }
 
-  List<String> _tokenizeArabicLine(String text) {
+  static List<String> _tokenizeArabicLine(String text) {
     final raw = text
         .trim()
         .split(RegExp(r'\s+'))
@@ -55,7 +73,8 @@ class Mushaf15LineSheet extends StatelessWidget {
     return merged;
   }
 
-  double _measureTextWidth(String text, TextStyle style, TextScaler scaler) {
+  static double _measureTextWidth(
+      String text, TextStyle style, TextScaler scaler) {
     final tp = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.rtl,
@@ -68,7 +87,7 @@ class Mushaf15LineSheet extends StatelessWidget {
   /// Menentukan apakah baris dirender rata tengah seperti mushaf Madani asli:
   /// - Halaman 1 (Al-Fatihah) & Halaman 2 (5 ayat awal Al-Baqarah) selalu rata tengah
   /// - Baris penutup surah / baris surah pendek yang tidak penuh tidak dipaksa justify melar
-  bool _shouldCenterLine({
+  static bool _shouldCenterLine({
     required int pageNumber,
     required bool isLastLineOfSurah,
     required bool isShortSurahSection,
@@ -81,6 +100,73 @@ class Mushaf15LineSheet extends StatelessWidget {
     if (isShortSurahSection && fillRatio < 0.84) return true;
     if (fillRatio < 0.72) return true;
     return false;
+  }
+
+  static _LineLayoutDecision _resolveLineLayout({
+    required int pageNumber,
+    required int lineNumber,
+    required bool showSifr,
+    required String displayLineText,
+    required double usableWidth,
+    required double baseFontSize,
+    required TextStyle lineStyle,
+    required TextScaler textScaler,
+    required bool isLastLineOfSurah,
+    required bool isShortSurahSection,
+  }) {
+    final widthBucket = usableWidth.round();
+    final fontBucket = (baseFontSize * 10).round();
+    final scaleBucket = (textScaler.scale(10) * 10).round();
+    final cacheKey =
+        '$pageNumber:$lineNumber:${showSifr ? 1 : 0}:$widthBucket:$fontBucket:$scaleBucket';
+
+    final cached = _layoutCache[cacheKey];
+    if (cached != null) {
+      return cached;
+    }
+
+    final tokens = _tokenizeArabicLine(displayLineText);
+    if (tokens.isEmpty) {
+      return const _LineLayoutDecision(
+        mode: _LineLayoutMode.centered,
+        tokens: <String>[],
+      );
+    }
+
+    final fullJoinedWidth =
+        _measureTextWidth(displayLineText, lineStyle, textScaler);
+
+    _LineLayoutMode mode;
+    if (fullJoinedWidth >= usableWidth) {
+      mode = _LineLayoutMode.scaleDown;
+    } else {
+      double tokensWidthSum = 0.0;
+      for (final t in tokens) {
+        tokensWidthSum += _measureTextWidth(t, lineStyle, textScaler);
+      }
+      final minGapTotal = math.max(0, tokens.length - 1) * 2.5;
+      if (tokensWidthSum + minGapTotal >= usableWidth) {
+        mode = _LineLayoutMode.scaleDown;
+      } else {
+        final fillRatio = fullJoinedWidth / usableWidth;
+        mode = _shouldCenterLine(
+          pageNumber: pageNumber,
+          isLastLineOfSurah: isLastLineOfSurah,
+          isShortSurahSection: isShortSurahSection,
+          tokenCount: tokens.length,
+          fillRatio: fillRatio,
+        )
+            ? _LineLayoutMode.centered
+            : _LineLayoutMode.justified;
+      }
+    }
+
+    final decision = _LineLayoutDecision(mode: mode, tokens: tokens);
+    _layoutCache[cacheKey] = decision;
+    while (_layoutCache.length > _maxLayoutCacheEntries) {
+      _layoutCache.remove(_layoutCache.keys.first);
+    }
+    return decision;
   }
 
   /// Deteksi blok surah pendek (misalnya Al-Ikhlas, Al-Falaq, An-Nas, Al-Kautsar, dll.)
@@ -116,6 +202,7 @@ class Mushaf15LineSheet extends StatelessWidget {
 
   Widget _buildLineText({
     required MushafLine line,
+    required bool showSifr,
     required String displayLineText,
     required double usableWidth,
     required double baseFontSize,
@@ -159,20 +246,22 @@ class Mushaf15LineSheet extends StatelessWidget {
       color: effectiveColor,
     );
 
-    final tokens = _tokenizeArabicLine(displayLineText);
-    if (tokens.isEmpty) return const SizedBox.shrink();
+    final decision = _resolveLineLayout(
+      pageNumber: page.pageNumber,
+      lineNumber: line.lineNumber,
+      showSifr: showSifr,
+      displayLineText: displayLineText,
+      usableWidth: usableWidth,
+      baseFontSize: baseFontSize,
+      lineStyle: lineStyle,
+      textScaler: textScaler,
+      isLastLineOfSurah: isLastLineOfSurah,
+      isShortSurahSection: isShortSurahSection,
+    );
 
-    double tokensWidthSum = 0.0;
-    for (final t in tokens) {
-      tokensWidthSum += _measureTextWidth(t, lineStyle, textScaler);
-    }
-    final minGapTotal = math.max(0, tokens.length - 1) * 2.5;
-    final fullJoinedWidth =
-        _measureTextWidth(displayLineText, lineStyle, textScaler);
+    if (decision.tokens.isEmpty) return const SizedBox.shrink();
 
-    // Jika baris padat / sedikit melebihi lebar frame: skalakan proporsional penuh lebar halaman
-    if (tokensWidthSum + minGapTotal >= usableWidth ||
-        fullJoinedWidth >= usableWidth) {
+    if (decision.mode == _LineLayoutMode.scaleDown) {
       return SizedBox(
         width: usableWidth,
         child: FittedBox(
@@ -189,14 +278,7 @@ class Mushaf15LineSheet extends StatelessWidget {
       );
     }
 
-    final fillRatio = fullJoinedWidth / usableWidth;
-    if (_shouldCenterLine(
-      pageNumber: page.pageNumber,
-      isLastLineOfSurah: isLastLineOfSurah,
-      isShortSurahSection: isShortSurahSection,
-      tokenCount: tokens.length,
-      fillRatio: fillRatio,
-    )) {
+    if (decision.mode == _LineLayoutMode.centered) {
       return Align(
         alignment: Alignment.center,
         child: FittedBox(
@@ -220,7 +302,7 @@ class Mushaf15LineSheet extends StatelessWidget {
         textDirection: TextDirection.rtl,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
-        children: tokens
+        children: decision.tokens
             .map(
               (word) => Text(
                 word,
@@ -230,9 +312,32 @@ class Mushaf15LineSheet extends StatelessWidget {
                 style: lineStyle,
               ),
             )
-            .toList(),
+            .toList(growable: false),
       ),
     );
+  }
+
+  /// BorderRadius menyambung di sisi jilid (satu tatap / 1 kaca) dan membulat di sisi luar.
+  static BorderRadius spreadBorderRadius({
+    required bool isRightPage,
+    required double radius,
+    required bool connectSpine,
+  }) {
+    final outer = Radius.circular(radius);
+    if (!connectSpine) return BorderRadius.all(outer);
+    return isRightPage
+        ? BorderRadius.only(
+            topRight: outer,
+            bottomRight: outer,
+            topLeft: Radius.zero,
+            bottomLeft: Radius.zero,
+          )
+        : BorderRadius.only(
+            topLeft: outer,
+            bottomLeft: outer,
+            topRight: Radius.zero,
+            bottomRight: Radius.zero,
+          );
   }
 
   @override
@@ -245,39 +350,72 @@ class Mushaf15LineSheet extends StatelessWidget {
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textScaler = MediaQuery.textScalerOf(context);
 
-    // Halaman ganjil = sisi kanan mushaf (jilid/spine di kiri)
-    // Halaman genap = sisi kiri mushaf (jilid/spine di kanan)
+    // Halaman ganjil = sisi kanan mushaf (jilid/spine di kiri, menyambung ke halaman genap)
+    // Halaman genap = sisi kiri mushaf (jilid/spine di kanan, menyambung ke halaman ganjil)
     final isRightPage = page.pageNumber.isOdd;
+    final outerRadiusVal = fullScreen ? 12.0 : 20.0;
+    final sheetRadius = spreadBorderRadius(
+      isRightPage: isRightPage,
+      radius: outerRadiusVal,
+      connectSpine: connectSpine,
+    );
+    final innerClipRadius = spreadBorderRadius(
+      isRightPage: isRightPage,
+      radius: (outerRadiusVal - 1.2).clamp(0.0, 24.0),
+      connectSpine: connectSpine,
+    );
 
-    return ValueListenableBuilder<UserSettings>(
-      valueListenable: SettingsRepository.instance.notifier,
-      builder: (context, settings, _) {
-        final showSifr = settings.showSifrMarks;
+    final outerBorderSide = BorderSide(color: borderColor, width: 1.5);
+    final spineSeamSide = BorderSide(
+      color: borderColor.withValues(alpha: isDark ? 0.22 : 0.25),
+      width: 0.5,
+    );
+    final sheetBorder = connectSpine
+        ? Border(
+            top: outerBorderSide,
+            bottom: outerBorderSide,
+            right: isRightPage ? outerBorderSide : spineSeamSide,
+            left: isRightPage ? spineSeamSide : outerBorderSide,
+          )
+        : Border.all(color: borderColor, width: 1.4);
 
+    final innerFrameColor = AppColors.accentSage.withValues(alpha: 0.30);
+    final innerFrameOuter = BorderSide(color: innerFrameColor, width: 0.95);
+    final innerFrameSpine = BorderSide(
+      color: innerFrameColor.withValues(alpha: 0.18),
+      width: 0.5,
+    );
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: SettingsRepository.instance.showSifrMarksNotifier,
+      builder: (context, showSifr, _) {
         return Container(
           decoration: BoxDecoration(
             color: paperColor,
-            borderRadius: BorderRadius.circular(fullScreen ? 12 : 20),
-            border: Border.all(color: borderColor, width: 1.4),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            borderRadius: sheetRadius,
+            border: sheetBorder,
+            boxShadow: fullScreen
+                ? null
+                : [
+                    BoxShadow(
+                      color:
+                          Colors.black.withValues(alpha: isDark ? 0.28 : 0.045),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(fullScreen ? 11 : 19),
+            borderRadius: innerClipRadius,
             child: Stack(
               children: [
-                // Bayangan lipatan jilid (spine) otomatis sesuai ganjil/genap
+                // Bayangan lipatan jilid (spine) halus sehingga pasangan halaman terasa 1 tatap (1 kaca)
                 Positioned(
                   top: 0,
                   bottom: 0,
                   left: isRightPage ? 0 : null,
                   right: isRightPage ? null : 0,
-                  width: compactMode ? 14 : 20,
+                  width: compactMode ? 12 : 18,
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -290,7 +428,7 @@ class Mushaf15LineSheet extends StatelessWidget {
                               : Alignment.centerLeft,
                           colors: [
                             Colors.black
-                                .withValues(alpha: isDark ? 0.30 : 0.07),
+                                .withValues(alpha: isDark ? 0.28 : 0.065),
                             Colors.transparent,
                           ],
                         ),
@@ -385,12 +523,26 @@ class Mushaf15LineSheet extends StatelessWidget {
                       Expanded(
                         child: Container(
                           decoration: BoxDecoration(
-                            border: Border.all(
-                              color:
-                                  AppColors.accentSage.withValues(alpha: 0.28),
-                              width: 0.9,
+                            border: connectSpine
+                                ? Border(
+                                    top: innerFrameOuter,
+                                    bottom: innerFrameOuter,
+                                    right: isRightPage
+                                        ? innerFrameOuter
+                                        : innerFrameSpine,
+                                    left: isRightPage
+                                        ? innerFrameSpine
+                                        : innerFrameOuter,
+                                  )
+                                : Border.all(
+                                    color: innerFrameColor,
+                                    width: 0.9,
+                                  ),
+                            borderRadius: spreadBorderRadius(
+                              isRightPage: isRightPage,
+                              radius: 10,
+                              connectSpine: connectSpine,
                             ),
-                            borderRadius: BorderRadius.circular(10),
                           ),
                           padding: EdgeInsets.symmetric(
                             horizontal: compactMode ? 4 : 8,
@@ -443,9 +595,7 @@ class Mushaf15LineSheet extends StatelessWidget {
                                               !line.isBismillah
                                           ? () => onLineTap!(line.lineNumber)
                                           : null,
-                                      child: AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 180),
+                                      child: Container(
                                         width: double.infinity,
                                         alignment: Alignment.center,
                                         margin: line.isHeader
@@ -475,6 +625,7 @@ class Mushaf15LineSheet extends StatelessWidget {
                                         ),
                                         child: _buildLineText(
                                           line: line,
+                                          showSifr: showSifr,
                                           displayLineText: displayLineText,
                                           usableWidth: usableWidth,
                                           baseFontSize: baseFontSize,

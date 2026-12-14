@@ -105,6 +105,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final pages = <Widget>[
       HomeHubPage(
+        isActive: _selectedIndex == 0,
         onOpenTab: (idx) {
           HapticHelper.lightTap();
           _setFullScreen(false);

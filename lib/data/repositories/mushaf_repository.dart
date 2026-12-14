@@ -14,8 +14,9 @@ class MushafRepository {
   MushafRepository._();
   static final MushafRepository instance = MushafRepository._();
 
-  static const int _maxRamPages = 18;
+  static const int _maxRamPages = 40;
   final LinkedHashMap<int, MushafPage> _ramCache = LinkedHashMap();
+  final Set<int> _prewarmingPages = <int>{};
   final Map<int, Map<String, String>> _chaptersCache = {};
   Map<int, Map<String, dynamic>>? _bundledFallbackMap;
 
@@ -58,8 +59,42 @@ class MushafRepository {
     downloadedPagesNotifier.value = savedPages;
 
     final lastPage = SettingsRepository.instance.current.lastOpenedPage;
-    if (savedPages.contains(lastPage)) {
-      await loadCachedPage(lastPage);
+    await prewarmAround(lastPage, radius: 2);
+  }
+
+  /// Baca halaman secara sinkron langsung dari RAM (0 ms, anti-kedip).
+  MushafPage? getCachedPageSync(int pageNumber) => _ramCache[pageNumber];
+
+  /// Muat diam-diam halaman di sekitar [centerPage] dari SQLite ke RAM dalam 1 query batch
+  /// agar geseran kiri-kanan tampil instan pada frame pertama tanpa spinner/kedipan.
+  Future<void> prewarmAround(int centerPage, {int radius = 2}) async {
+    final downloaded = downloadedPagesNotifier.value;
+    if (downloaded.isEmpty) return;
+
+    final toLoad = <int>[];
+    for (int offset = -radius; offset <= radius; offset++) {
+      final p = centerPage + offset;
+      if (p < 1 || p > AppConstants.totalMushafPages) continue;
+      if (downloaded.contains(p) &&
+          !_ramCache.containsKey(p) &&
+          !_prewarmingPages.contains(p)) {
+        toLoad.add(p);
+      }
+    }
+    if (toLoad.isEmpty) return;
+
+    _prewarmingPages.addAll(toLoad);
+    try {
+      final payloads = await LocalDatabase.instance.getCachedPagePayloads(toLoad);
+      for (final entry in payloads.entries) {
+        if (entry.value.isEmpty) continue;
+        final decoded = jsonDecode(entry.value) as Map<String, dynamic>;
+        _putRamCache(MushafPage.fromJson(decoded));
+      }
+    } catch (_) {
+      // Abaikan jika gagal pre-warm; halaman tetap dimuat on-demand saat dibuka
+    } finally {
+      _prewarmingPages.removeAll(toLoad);
     }
   }
 

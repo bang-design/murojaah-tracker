@@ -1,10 +1,11 @@
-import 'dart:math' as math;
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_helper.dart';
 import '../../../data/models/mushaf_page.dart';
 import '../../../data/repositories/mushaf_repository.dart';
+import 'mushaf_15_line_sheet.dart';
 
 class InteractiveMushafPager extends StatefulWidget {
   final int currentPage;
@@ -13,6 +14,7 @@ class InteractiveMushafPager extends StatefulWidget {
   final EdgeInsetsGeometry pagePadding;
   final bool fullScreen;
   final VoidCallback? onExitFullScreen;
+  final bool connectSpine;
 
   const InteractiveMushafPager({
     super.key,
@@ -22,6 +24,7 @@ class InteractiveMushafPager extends StatefulWidget {
     this.pagePadding = const EdgeInsets.all(12),
     this.fullScreen = false,
     this.onExitFullScreen,
+    this.connectSpine = true,
   });
 
   @override
@@ -31,35 +34,26 @@ class InteractiveMushafPager extends StatefulWidget {
 class _InteractiveMushafPagerState extends State<InteractiveMushafPager> {
   late PageController _pageController;
   final TransformationController _zoomController = TransformationController();
-  double _currentPageOffset = 0.0;
-  double _zoomScale = 1.0;
-
-  bool get _isZoomed => _zoomScale > 1.03;
+  bool _isZoomed = false;
 
   @override
   void initState() {
     super.initState();
-    _currentPageOffset = (widget.currentPage - 1).toDouble();
     _pageController = PageController(
       initialPage: widget.currentPage - 1,
       viewportFraction: 1.0,
     );
-    _pageController.addListener(_onScroll);
     _zoomController.addListener(_onZoomChanged);
-  }
-
-  void _onScroll() {
-    if (!mounted || !_pageController.hasClients) return;
-    setState(() {
-      _currentPageOffset =
-          _pageController.page ?? (widget.currentPage - 1).toDouble();
-    });
+    unawaited(
+      MushafRepository.instance.prewarmAround(widget.currentPage, radius: 2),
+    );
   }
 
   void _onZoomChanged() {
     final scale = _zoomController.value.getMaxScaleOnAxis();
-    if ((scale - _zoomScale).abs() > 0.01 && mounted) {
-      setState(() => _zoomScale = scale);
+    final nowZoomed = scale > 1.03;
+    if (nowZoomed != _isZoomed && mounted) {
+      setState(() => _isZoomed = nowZoomed);
     }
   }
 
@@ -74,46 +68,53 @@ class _InteractiveMushafPagerState extends State<InteractiveMushafPager> {
     } else {
       _zoomController.value = Matrix4.diagonal3Values(clamped, clamped, 1.0);
     }
-    setState(() => _zoomScale = clamped);
+    final nowZoomed = clamped > 1.03;
+    if (nowZoomed != _isZoomed && mounted) {
+      setState(() => _isZoomed = nowZoomed);
+    }
   }
 
   @override
   void didUpdateWidget(covariant InteractiveMushafPager oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.currentPage != widget.currentPage &&
-        _pageController.hasClients &&
-        _pageController.page?.round() != widget.currentPage - 1) {
-      _setZoom(1.0);
-      _pageController.jumpToPage(widget.currentPage - 1);
-      _currentPageOffset = (widget.currentPage - 1).toDouble();
+    if (oldWidget.currentPage != widget.currentPage) {
+      unawaited(
+        MushafRepository.instance.prewarmAround(widget.currentPage, radius: 2),
+      );
+      if (_pageController.hasClients &&
+          _pageController.page?.round() != widget.currentPage - 1) {
+        if (_isZoomed) _setZoom(1.0);
+        _pageController.jumpToPage(widget.currentPage - 1);
+      }
     }
   }
 
   @override
   void dispose() {
-    _pageController.removeListener(_onScroll);
     _pageController.dispose();
     _zoomController.removeListener(_onZoomChanged);
     _zoomController.dispose();
     super.dispose();
   }
 
-  /// Pembeda Tatap Muka (ganjil <-> genap dalam satu bukaan) vs
-  /// Buka Lembaran Baru (genap -> ganjil berikutnya, atau ganjil -> genap sebelumnya)
-  bool _isSheetFlipTransition(int index, double delta) {
-    final pageNum = index + 1;
-    if (delta < 0) {
-      return pageNum.isEven;
-    }
-    if (delta > 0) {
-      return pageNum.isOdd && pageNum > 1;
-    }
-    return false;
+  /// Padding menyambung di sisi jilid (0px) agar pasangan halaman ganjil-genap
+  /// (misal 3-4) terasa seperti 1 tatap / 1 kaca tanpa garis putus saat digeser,
+  /// sementara batas lembaran baru (4 -> 5) otomatis memunculkan jeda bingkai baru.
+  EdgeInsets _resolveSpreadPadding(int pageNumber) {
+    final base = widget.pagePadding.resolve(TextDirection.ltr);
+    if (!widget.connectSpine) return base;
+    final isRightPage = pageNumber.isOdd;
+    return EdgeInsets.fromLTRB(
+      isRightPage ? 0.0 : base.left,
+      base.top,
+      isRightPage ? base.right : 0.0,
+      base.bottom,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Sistem zoom murni cubit (pinch-to-zoom) & ketuk ganda tanpa tombol/angka persentase
+    // Sistem zoom murni cubit (pinch-to-zoom) & ketuk ganda, tanpa animasi 3D berat
     return GestureDetector(
       onDoubleTap: () {
         _setZoom(_isZoomed ? 1.0 : 1.75);
@@ -130,8 +131,8 @@ class _InteractiveMushafPagerState extends State<InteractiveMushafPager> {
             controller: _pageController,
             physics: _isZoomed
                 ? const NeverScrollableScrollPhysics()
-                : const BouncingScrollPhysics(),
-            allowImplicitScrolling: false,
+                : const PageScrollPhysics(),
+            allowImplicitScrolling: true,
             itemCount: AppConstants.totalMushafPages,
             onPageChanged: (index) {
               final nextPage = index + 1;
@@ -143,51 +144,30 @@ class _InteractiveMushafPagerState extends State<InteractiveMushafPager> {
               } else {
                 HapticHelper.lightTap();
               }
+              unawaited(
+                MushafRepository.instance.prewarmAround(nextPage, radius: 2),
+              );
               widget.onPageChanged(nextPage);
             },
             itemBuilder: (context, index) {
               final pageNumber = index + 1;
-              final delta = index - _currentPageOffset;
-              final isSheetFlip = _isSheetFlipTransition(index, delta);
-
-              Widget content = Directionality(
-                textDirection: TextDirection.ltr,
-                child: Padding(
-                  padding: widget.pagePadding,
-                  child: _CachedMushafPageSlot(
-                    pageNumber: pageNumber,
-                    fullScreen: widget.fullScreen,
-                    onExitFullScreen: widget.onExitFullScreen,
-                    pageBuilder: widget.pageBuilder,
+              return RepaintBoundary(
+                key: ValueKey<int>(pageNumber),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Padding(
+                    padding: _resolveSpreadPadding(pageNumber),
+                    child: _CachedMushafPageSlot(
+                      key: ValueKey<int>(pageNumber),
+                      pageNumber: pageNumber,
+                      fullScreen: widget.fullScreen,
+                      connectSpine: widget.connectSpine,
+                      onExitFullScreen: widget.onExitFullScreen,
+                      pageBuilder: widget.pageBuilder,
+                    ),
                   ),
                 ),
               );
-
-              if (isSheetFlip && delta.abs() > 0.001 && delta.abs() < 1.0) {
-                final angle = (delta * math.pi * 0.42).clamp(-1.3, 1.3);
-                final foldShadow = (delta.abs() * 0.35).clamp(0.0, 0.35);
-                content = Transform(
-                  alignment: delta < 0
-                      ? Alignment.centerLeft
-                      : Alignment.centerRight,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, 0.0012)
-                    ..rotateY(angle),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      content,
-                      IgnorePointer(
-                        child: Container(
-                          color: Colors.black.withValues(alpha: foldShadow),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }
-
-              return content;
             },
           ),
         ),
@@ -199,12 +179,15 @@ class _InteractiveMushafPagerState extends State<InteractiveMushafPager> {
 class _CachedMushafPageSlot extends StatefulWidget {
   final int pageNumber;
   final bool fullScreen;
+  final bool connectSpine;
   final VoidCallback? onExitFullScreen;
   final Widget Function(BuildContext context, MushafPage page) pageBuilder;
 
   const _CachedMushafPageSlot({
+    super.key,
     required this.pageNumber,
     required this.fullScreen,
+    required this.connectSpine,
     required this.onExitFullScreen,
     required this.pageBuilder,
   });
@@ -214,7 +197,8 @@ class _CachedMushafPageSlot extends StatefulWidget {
 }
 
 class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
-  Future<MushafPage?>? _pageFuture;
+  MushafPage? _loadedPage;
+  bool _loadingFromDisk = false;
   bool _downloading = false;
   String? _downloadStatus;
   String? _errorText;
@@ -222,7 +206,7 @@ class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
   @override
   void initState() {
     super.initState();
-    _refreshCachedFuture();
+    _syncOrLoadPage();
   }
 
   @override
@@ -232,16 +216,33 @@ class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
       _downloading = false;
       _downloadStatus = null;
       _errorText = null;
-      _refreshCachedFuture();
+      _syncOrLoadPage();
     }
   }
 
-  void _refreshCachedFuture() {
-    if (MushafRepository.instance.isPageDownloaded(widget.pageNumber)) {
-      _pageFuture = MushafRepository.instance.loadCachedPage(widget.pageNumber);
-    } else {
-      _pageFuture = null;
+  void _syncOrLoadPage() {
+    final ramHit = MushafRepository.instance.getCachedPageSync(widget.pageNumber);
+    if (ramHit != null) {
+      _loadedPage = ramHit;
+      _loadingFromDisk = false;
+      return;
     }
+    _loadedPage = null;
+    if (MushafRepository.instance.isPageDownloaded(widget.pageNumber)) {
+      _loadFromDisk();
+    }
+  }
+
+  Future<void> _loadFromDisk() async {
+    if (_loadingFromDisk) return;
+    _loadingFromDisk = true;
+    final targetPage = widget.pageNumber;
+    final page = await MushafRepository.instance.loadCachedPage(targetPage);
+    if (!mounted || widget.pageNumber != targetPage) return;
+    setState(() {
+      _loadedPage = page;
+      _loadingFromDisk = false;
+    });
   }
 
   Future<void> _downloadSinglePage() async {
@@ -253,12 +254,12 @@ class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
       _downloadStatus = 'Mengunduh Halaman ${widget.pageNumber}...';
     });
     try {
-      await MushafRepository.instance.downloadPage(widget.pageNumber);
+      final page = await MushafRepository.instance.downloadPage(widget.pageNumber);
       if (!mounted) return;
       setState(() {
         _downloading = false;
         _downloadStatus = null;
-        _refreshCachedFuture();
+        _loadedPage = page;
       });
     } catch (e) {
       if (!mounted) return;
@@ -289,11 +290,13 @@ class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
           });
         },
       );
+      final page =
+          await MushafRepository.instance.loadCachedPage(widget.pageNumber);
       if (!mounted) return;
       setState(() {
         _downloading = false;
         _downloadStatus = null;
-        _refreshCachedFuture();
+        _loadedPage = page;
       });
     } catch (e) {
       if (!mounted) return;
@@ -312,6 +315,12 @@ class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
     final border =
         isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder;
     final juz = AppConstants.juzForPage(widget.pageNumber);
+    final isRightPage = widget.pageNumber.isOdd;
+    final placeholderRadius = Mushaf15LineSheet.spreadBorderRadius(
+      isRightPage: isRightPage,
+      radius: widget.fullScreen ? 12 : 20,
+      connectSpine: widget.connectSpine,
+    );
 
     return ValueListenableBuilder<Set<int>>(
       valueListenable: MushafRepository.instance.downloadedPagesNotifier,
@@ -321,7 +330,7 @@ class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
           return Container(
             decoration: BoxDecoration(
               color: surface,
-              borderRadius: BorderRadius.circular(widget.fullScreen ? 12 : 20),
+              borderRadius: placeholderRadius,
               border: Border.all(color: border, width: 1.4),
             ),
             padding: const EdgeInsets.all(20),
@@ -351,7 +360,7 @@ class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '${widget.pageNumber} • ${widget.pageNumber.isOdd ? "Kanan" : "Kiri"}',
+                            '${widget.pageNumber} • ${isRightPage ? "Kanan" : "Kiri"}',
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -485,29 +494,26 @@ class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
           );
         }
 
-        _pageFuture ??=
-            MushafRepository.instance.loadCachedPage(widget.pageNumber);
+        // Jalur cepat sinkron dari RAM: 0 frame kosong, 0 spinner, 0 kedipan!
+        final page = _loadedPage ??
+            MushafRepository.instance.getCachedPageSync(widget.pageNumber);
+        if (page != null) {
+          return widget.pageBuilder(context, page);
+        }
 
-        return FutureBuilder<MushafPage?>(
-          future: _pageFuture,
-          builder: (context, snapshot) {
-            final page = snapshot.data;
-            if (page == null) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius:
-                      BorderRadius.circular(widget.fullScreen ? 12 : 20),
-                  border: Border.all(color: border, width: 1.4),
-                ),
-                alignment: Alignment.center,
-                child: const CircularProgressIndicator(
-                  color: AppColors.accentSage,
-                ),
-              );
-            }
-            return widget.pageBuilder(context, page);
-          },
+        // Jika belum ada di RAM (baru masuk dari disk), picu load sekali tanpa spinner berkedip
+        if (!_loadingFromDisk) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _loadFromDisk();
+          });
+        }
+
+        return Container(
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: placeholderRadius,
+            border: Border.all(color: border, width: 1.4),
+          ),
         );
       },
     );

@@ -17,11 +17,13 @@ import '../stats/stats_screen.dart';
 import '../targets/targets_screen.dart';
 
 class HomeHubPage extends StatefulWidget {
+  final bool isActive;
   final ValueChanged<int> onOpenTab;
   final void Function(int tabIndex, int pageNumber) onOpenTabWithPage;
 
   const HomeHubPage({
     super.key,
+    this.isActive = true,
     required this.onOpenTab,
     required this.onOpenTabWithPage,
   });
@@ -31,8 +33,9 @@ class HomeHubPage extends StatefulWidget {
 }
 
 class _HomeHubPageState extends State<HomeHubPage> {
-  late Timer _clockTimer;
-  DateTime _now = DateTime.now();
+  Timer? _clockTimer;
+  final ValueNotifier<DateTime> _clockNotifier =
+      ValueNotifier<DateTime>(DateTime.now());
 
   int _memorizedPages = 0;
   int _streakDays = 0;
@@ -43,12 +46,33 @@ class _HomeHubPageState extends State<HomeHubPage> {
   @override
   void initState() {
     super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() => _now = DateTime.now());
-      }
-    });
+    _syncClockTimer();
     _refreshStats();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeHubPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive) {
+      _syncClockTimer();
+      if (widget.isActive) {
+        _clockNotifier.value = DateTime.now();
+        _refreshStats();
+      }
+    }
+  }
+
+  void _syncClockTimer() {
+    if (widget.isActive) {
+      _clockTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) {
+          _clockNotifier.value = DateTime.now();
+        }
+      });
+    } else {
+      _clockTimer?.cancel();
+      _clockTimer = null;
+    }
   }
 
   Future<void> _refreshStats() async {
@@ -92,17 +116,28 @@ class _HomeHubPageState extends State<HomeHubPage> {
     );
   }
 
+  Future<void> _openProfileSettings() async {
+    HapticHelper.lightTap();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const SettingsScreen(),
+      ),
+    );
+    _refreshStats();
+  }
+
   @override
   void dispose() {
-    _clockTimer.cancel();
+    _clockTimer?.cancel();
+    _clockNotifier.dispose();
     super.dispose();
   }
 
+  /// Jam sekarang ringkas tanpa detik (HH:mm)
   String _formatClock(DateTime dt) {
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
-    final s = dt.second.toString().padLeft(2, '0');
-    return '$h:$m:$s';
+    return '$h:$m';
   }
 
   String _formatHm(DateTime dt) {
@@ -111,6 +146,7 @@ class _HomeHubPageState extends State<HomeHubPage> {
     return '$h:$m';
   }
 
+  /// Hitung mundur menuju waktu sholat berikutnya tetap lengkap (-HH:mm:ss)
   String _formatCountdown(Duration d) {
     if (d.isNegative) return '00:00:00';
     final h = d.inHours.toString().padLeft(2, '0');
@@ -164,6 +200,47 @@ class _HomeHubPageState extends State<HomeHubPage> {
     };
   }
 
+  Widget _buildProfileAvatar(UserSettings settings) {
+    if (settings.cloudPhotoUrl.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: Image.network(
+          settings.cloudPhotoUrl,
+          width: 48,
+          height: 48,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildFallbackLogoAvatar(),
+        ),
+      );
+    }
+    return _buildFallbackLogoAvatar();
+  }
+
+  Widget _buildFallbackLogoAvatar() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(13),
+      child: Image.asset(
+        'assets/images/app_logo.png',
+        width: 48,
+        height: 48,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: AppColors.accentSage.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: const Icon(
+            Icons.auto_stories_rounded,
+            color: AppColors.accentSage,
+            size: 24,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -180,18 +257,6 @@ class _HomeHubPageState extends State<HomeHubPage> {
     return ValueListenableBuilder<UserSettings>(
       valueListenable: SettingsRepository.instance.notifier,
       builder: (context, settings, _) {
-        final schedule = PrayerTimeCalculator.calculateFromCoordinates(
-          latitude: settings.latitude,
-          longitude: settings.longitude,
-          addressLabel: settings.currentAddress,
-          date: _now,
-        );
-        final nextPrayer = schedule.nextPrayer(_now);
-        final countdown = nextPrayer.value.difference(_now);
-        final hijri = PrayerTimeCalculator.toHijri(_now);
-        final lastPageData =
-            MushafRepository.instance.getPageSync(settings.lastOpenedPage);
-
         final totalTarget = settings.totalTargetPages.clamp(1, 604);
         final overallProgress = (_memorizedPages / totalTarget).clamp(0.0, 1.0);
         final murojaahTarget = settings.dailyMurojaahPagesTarget.clamp(1, 100);
@@ -203,15 +268,17 @@ class _HomeHubPageState extends State<HomeHubPage> {
           children: [
             // Latar Belakang Mihrab Hijau Emas Elegan (Full Edge-to-Edge)
             Positioned.fill(
-              child: Image.asset(
-                'assets/images/home_bg_mihrab.png',
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                errorBuilder: (context, error, stackTrace) => DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.darkBackground
-                        : AppColors.lightBackground,
+              child: RepaintBoundary(
+                child: Image.asset(
+                  'assets/images/home_bg_mihrab.png',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  errorBuilder: (context, error, stackTrace) => DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkBackground
+                          : AppColors.lightBackground,
+                    ),
                   ),
                 ),
               ),
@@ -247,619 +314,674 @@ class _HomeHubPageState extends State<HomeHubPage> {
                   16,
                   bottomInset + 108,
                 ),
-            children: [
-              // 1. Kartu Profil Penghafal + Streak + Tombol Cepat Ganti Tema
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                children: [
+                  // 1. Kartu Profil Penghafal + Status Cloud + Streak + Tombol Cepat Ganti Tema
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(13),
-                          child: Image.asset(
-                            'assets/images/app_logo.png',
-                            width: 48,
-                            height: 48,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: AppColors.accentSage
-                                    .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              child: const Icon(
-                                Icons.auto_stories_rounded,
-                                color: AppColors.accentSage,
-                                size: 24,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: _openProfileSettings,
+                                child: Row(
+                                  children: [
+                                    _buildProfileAvatar(settings),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Assalamu\'alaikum,',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: secondaryText,
+                                            ),
+                                          ),
+                                          Text(
+                                            settings.userName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                settings.isCloudSignedIn
+                                                    ? Icons.cloud_done_rounded
+                                                    : Icons
+                                                        .cloud_outlined,
+                                                size: 13,
+                                                color: settings.isCloudSignedIn
+                                                    ? AppColors.statusMutqin
+                                                    : secondaryText,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Flexible(
+                                                child: Text(
+                                                  settings.isCloudSignedIn
+                                                      ? settings
+                                                          .cloudAccountEmail
+                                                      : 'Ketuk untuk Cloud Backup',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        settings.isCloudSignedIn
+                                                            ? AppColors
+                                                                .statusMutqin
+                                                            : secondaryText,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Assalamu\'alaikum,',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: secondaryText,
-                                ),
-                              ),
-                              Text(
-                                settings.userName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () async {
-                            HapticHelper.lightTap();
-                            await SettingsRepository.instance.cycleThemeMode();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 7),
-                            decoration: BoxDecoration(
-                              color:
-                                  AppColors.accentSage.withValues(alpha: 0.12),
+                            const SizedBox(width: 8),
+                            InkWell(
                               borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _themeIcon(settings.themeMode),
-                                  size: 15,
-                                  color: AppColors.accentSage,
+                              onTap: () async {
+                                HapticHelper.lightTap();
+                                await SettingsRepository.instance
+                                    .cycleThemeMode();
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentSage
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  _themeLabel(settings.themeMode),
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.accentSage,
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _themeIcon(settings.themeMode),
+                                      size: 15,
+                                      color: AppColors.accentSage,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      _themeLabel(settings.themeMode),
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.accentSage,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _MiniPillStat(
-                            icon: Icons.bookmark_added_rounded,
-                            label: 'Hafal',
-                            value: '$_memorizedPages / $totalTarget hal',
-                            color: AppColors.accentSage,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _MiniPillStat(
-                            icon: Icons.local_fire_department_rounded,
-                            label: 'Streak Aktif',
-                            value: '$_streakDays hari',
-                            color: AppColors.accentGold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // 2. Kartu Jam Real-Time, Lokasi GPS Klik-untuk-Perbarui & Jadwal Sholat
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isDark
-                        ? [
-                            const Color(0xFF1A2C27),
-                            const Color(0xFF141B19),
-                          ]
-                        : [
-                            const Color(0xFF2E6F5E),
-                            const Color(0xFF225447),
                           ],
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _MiniPillStat(
+                                icon: Icons.bookmark_added_rounded,
+                                label: 'Hafal',
+                                value: '$_memorizedPages / $totalTarget hal',
+                                color: AppColors.accentSage,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _MiniPillStat(
+                                icon: Icons.local_fire_department_rounded,
+                                label: 'Streak Aktif',
+                                value: '$_streakDays hari',
+                                color: AppColors.accentGold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
+
+                  const SizedBox(height: 14),
+
+                  // 2. Kartu Jam (HH:mm tanpa detik) + Hitung Mundur Sholat (-HH:mm:ss) terisolasi
+                  ValueListenableBuilder<DateTime>(
+                    valueListenable: _clockNotifier,
+                    builder: (context, now, _) {
+                      final schedule =
+                          PrayerTimeCalculator.calculateFromCoordinates(
+                        latitude: settings.latitude,
+                        longitude: settings.longitude,
+                        addressLabel: settings.currentAddress,
+                        date: now,
+                      );
+                      final nextPrayer = schedule.nextPrayer(now);
+                      final countdown = nextPrayer.value.difference(now);
+                      final hijri = PrayerTimeCalculator.toHijri(now);
+
+                      return Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: isDark
+                                ? const [
+                                    Color(0xFF1A2C27),
+                                    Color(0xFF141B19),
+                                  ]
+                                : const [
+                                    Color(0xFF2E6F5E),
+                                    Color(0xFF225447),
+                                  ],
+                          ),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _formatClock(_now),
-                              style: const TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: 1.0,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${_formatGregorianDate(_now)} • ${hijri.formatted}',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Colors.white.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                'Menuju ${nextPrayer.key}',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                ),
-                              ),
-                              Text(
-                                _formatCountdown(countdown),
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Tombol Interaktif Lokasi GPS (Ketuk ikon lokasi untuk minta izin & perbarui alamat saat ini)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: _onTapUpdateLocation,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.25),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            if (_updatingLocation)
-                              const SizedBox(
-                                width: 15,
-                                height: 15,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            else
-                              const Icon(
-                                Icons.my_location_rounded,
-                                size: 15,
-                                color: Colors.white,
-                              ),
-                            const SizedBox(width: 7),
-                            Expanded(
-                              child: Text(
-                                '${settings.currentAddress} (${schedule.city.tzLabel})',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                _updatingLocation ? 'Mencari...' : 'Perbarui',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: schedule.fivePrayers.map((p) {
-                        final isNext = p.key == nextPrayer.key;
-                        return Expanded(
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isNext
-                                  ? Colors.white.withValues(alpha: 0.24)
-                                  : Colors.white.withValues(alpha: 0.09),
-                              borderRadius: BorderRadius.circular(12),
-                              border: isNext
-                                  ? Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.55),
-                                    )
-                                  : null,
-                            ),
-                            child: Column(
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  p.key,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: isNext
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                  ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _formatClock(now),
+                                      style: const TextStyle(
+                                        fontSize: 30,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                        letterSpacing: 1.0,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${_formatGregorianDate(now)} • ${hijri.formatted}',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: Colors.white
+                                            .withValues(alpha: 0.85),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  _formatHm(p.value),
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        'Menuju ${nextPrayer.key}',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.85),
+                                        ),
+                                      ),
+                                      Text(
+                                        _formatCountdown(countdown),
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              ),
+                            const SizedBox(height: 12),
 
-              const SizedBox(height: 14),
-
-              // 3. Kartu Lanjutkan Terakhir Dibaca + Progres Target Hari Ini
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'TERAKHIR DIBACA / DIHAFAL',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  letterSpacing: 0.9,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.accentSage,
+                            // Tombol Interaktif Lokasi GPS
+                            InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: _onTapUpdateLocation,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    if (_updatingLocation)
+                                      const SizedBox(
+                                        width: 15,
+                                        height: 15,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    else
+                                      const Icon(
+                                        Icons.my_location_rounded,
+                                        size: 15,
+                                        color: Colors.white,
+                                      ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        '${settings.currentAddress} (${schedule.city.tzLabel})',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.18),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        _updatingLocation
+                                            ? 'Mencari...'
+                                            : 'Perbarui',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Halaman ${lastPageData.pageNumber} • ${lastPageData.surahNameLatin}',
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                'Juz ${lastPageData.juzNumber} • ${lastPageData.isRightPage ? "Halaman Kanan" : "Halaman Kiri"}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: secondaryText,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.accentSage,
-                          ),
-                          onPressed: () {
-                            HapticHelper.lightTap();
-                            widget.onOpenTabWithPage(
-                                1, settings.lastOpenedPage);
-                          },
-                          icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                          label: const Text('Lanjut'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Divider(height: 1, color: border),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Murojaah Hari Ini: $_todayMurojaahCount / $murojaahTarget hal',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          'Baru: $_todayNewCount / ${settings.dailyNewPagesTarget} hal',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: secondaryText,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: todayMurojaahProgress,
-                        minHeight: 7,
-                        backgroundColor:
-                            AppColors.accentSage.withValues(alpha: 0.14),
-                        color: AppColors.accentSage,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Progres Total Target: ${(overallProgress * 100).toStringAsFixed(1)}% ($_memorizedPages/$totalTarget halaman)',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: secondaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                            ),
 
-              const SizedBox(height: 18),
-
-              // 4. Pintu Masuk 3 Fitur Utama
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: border),
-                  ),
-                  child: const Text(
-                    'Mode Utama Mushaf',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _PrimaryFeatureCard(
-                      icon: Icons.menu_book_rounded,
-                      title: 'Hafalan',
-                      subtitle: '15 Baris + Zoom',
-                      color: AppColors.accentSage,
-                      onTap: () => widget.onOpenTab(1),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _PrimaryFeatureCard(
-                      icon: Icons.headphones_rounded,
-                      title: 'Audio',
-                      subtitle: 'Repeat & Loop',
-                      color: const Color(0xFF3A6EA5),
-                      onTap: () => widget.onOpenTab(2),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _PrimaryFeatureCard(
-                      icon: Icons.blur_on_rounded,
-                      title: "Muroja'ah",
-                      subtitle: 'Ra\'sul Ayat',
-                      color: AppColors.accentGold,
-                      onTap: () => widget.onOpenTab(3),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 18),
-
-              // 5. Grid Menu Pendukung Lengkap
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: border),
-                  ),
-                  child: const Text(
-                    'Pendukung & Analisis',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 2.15,
-                children: [
-                  _SupportMenuTile(
-                    icon: Icons.insights_rounded,
-                    title: 'Statistik 30 Juz',
-                    subtitle: 'Grafik & peta ingatan',
-                    onTap: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => StatsScreen(
-                            onSelectPageForReview: (p) {
-                              Navigator.of(context).pop();
-                              widget.onOpenTabWithPage(3, p);
-                            },
-                          ),
-                        ),
-                      );
-                      _refreshStats();
-                    },
-                  ),
-                  _SupportMenuTile(
-                    icon: Icons.calendar_month_rounded,
-                    title: 'Kalender',
-                    subtitle: 'Riwayat harian',
-                    onTap: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => CalendarScreen(
-                            onOpenPage: (p) {
-                              Navigator.of(context).pop();
-                              widget.onOpenTabWithPage(1, p);
-                            },
-                          ),
-                        ),
-                      );
-                      _refreshStats();
-                    },
-                  ),
-                  _SupportMenuTile(
-                    icon: Icons.flag_rounded,
-                    title: 'Target Hafalan',
-                    subtitle: 'Estimasi khatam',
-                    onTap: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const TargetsScreen(),
-                        ),
-                      );
-                      _refreshStats();
-                    },
-                  ),
-                  _SupportMenuTile(
-                    icon: Icons.auto_awesome_rounded,
-                    title: 'AI Coach',
-                    subtitle: 'Gemini Online & lokal',
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => AiCoachScreen(
-                            onSelectPageForReview: (p) {
-                              Navigator.of(context).pop();
-                              widget.onOpenTabWithPage(3, p);
-                            },
-                          ),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: schedule.fivePrayers.map((p) {
+                                final isNext = p.key == nextPrayer.key;
+                                return Expanded(
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 2.5),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: isNext
+                                          ? Colors.white.withValues(alpha: 0.24)
+                                          : Colors.white
+                                              .withValues(alpha: 0.09),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: isNext
+                                          ? Border.all(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.55),
+                                            )
+                                          : null,
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Text(
+                                          p.key,
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: isNext
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.9),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          _formatHm(p.value),
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
                         ),
                       );
                     },
                   ),
-                  ValueListenableBuilder<Set<int>>(
+
+                  const SizedBox(height: 14),
+
+                  // 3. Kartu Lanjutkan Terakhir Dibaca + Progres Target Hari Ini
+                  ValueListenableBuilder<int>(
                     valueListenable:
-                        MushafRepository.instance.downloadedPagesNotifier,
-                    builder: (context, downloaded, _) {
-                      return _SupportMenuTile(
-                        icon: Icons.download_for_offline_rounded,
-                        title: 'Unduh Mushaf',
-                        subtitle: '${downloaded.length}/604 hal. offline',
+                        SettingsRepository.instance.lastOpenedPageNotifier,
+                    builder: (context, lastOpenedPage, _) {
+                      final lastPageData = MushafRepository.instance
+                          .getPageSync(lastOpenedPage);
+                      return Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: surface,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'TERAKHIR DIBACA / DIHAFAL',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          letterSpacing: 0.9,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.accentSage,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Halaman ${lastPageData.pageNumber} • ${lastPageData.surahNameLatin}',
+                                        style: const TextStyle(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Juz ${lastPageData.juzNumber} • ${lastPageData.isRightPage ? "Halaman Kanan" : "Halaman Kiri"}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: secondaryText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.accentSage,
+                                  ),
+                                  onPressed: () {
+                                    HapticHelper.lightTap();
+                                    widget.onOpenTabWithPage(1, lastOpenedPage);
+                                  },
+                                  icon: const Icon(Icons.play_arrow_rounded,
+                                      size: 18),
+                                  label: const Text('Lanjut'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Divider(height: 1, color: border),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Murojaah Hari Ini: $_todayMurojaahCount / $murojaahTarget hal',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  'Baru: $_todayNewCount / ${settings.dailyNewPagesTarget} hal',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: secondaryText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: todayMurojaahProgress,
+                                minHeight: 7,
+                                backgroundColor:
+                                    AppColors.accentSage.withValues(alpha: 0.14),
+                                color: AppColors.accentSage,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Progres Total Target: ${(overallProgress * 100).toStringAsFixed(1)}% ($_memorizedPages/$totalTarget halaman)',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: secondaryText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  // 4. Pintu Masuk 3 Fitur Utama
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: border),
+                      ),
+                      child: const Text(
+                        'Mode Utama Mushaf',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _PrimaryFeatureCard(
+                          icon: Icons.menu_book_rounded,
+                          title: 'Hafalan',
+                          subtitle: '15 Baris + Zoom',
+                          color: AppColors.accentSage,
+                          onTap: () => widget.onOpenTab(1),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _PrimaryFeatureCard(
+                          icon: Icons.headphones_rounded,
+                          title: 'Audio',
+                          subtitle: 'Repeat & Loop',
+                          color: const Color(0xFF3A6EA5),
+                          onTap: () => widget.onOpenTab(2),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _PrimaryFeatureCard(
+                          icon: Icons.blur_on_rounded,
+                          title: "Muroja'ah",
+                          subtitle: 'Ra\'sul Ayat',
+                          color: AppColors.accentGold,
+                          onTap: () => widget.onOpenTab(3),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  // 5. Grid Menu Pendukung Lengkap
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: border),
+                      ),
+                      child: const Text(
+                        'Pendukung & Analisis',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 2.15,
+                    children: [
+                      _SupportMenuTile(
+                        icon: Icons.insights_rounded,
+                        title: 'Statistik 30 Juz',
+                        subtitle: 'Grafik & peta ingatan',
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => StatsScreen(
+                                onSelectPageForReview: (p) {
+                                  Navigator.of(context).pop();
+                                  widget.onOpenTabWithPage(3, p);
+                                },
+                              ),
+                            ),
+                          );
+                          _refreshStats();
+                        },
+                      ),
+                      _SupportMenuTile(
+                        icon: Icons.calendar_month_rounded,
+                        title: 'Kalender',
+                        subtitle: 'Riwayat harian',
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => CalendarScreen(
+                                onOpenPage: (p) {
+                                  Navigator.of(context).pop();
+                                  widget.onOpenTabWithPage(1, p);
+                                },
+                              ),
+                            ),
+                          );
+                          _refreshStats();
+                        },
+                      ),
+                      _SupportMenuTile(
+                        icon: Icons.flag_rounded,
+                        title: 'Target Hafalan',
+                        subtitle: 'Estimasi khatam',
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const TargetsScreen(),
+                            ),
+                          );
+                          _refreshStats();
+                        },
+                      ),
+                      _SupportMenuTile(
+                        icon: Icons.auto_awesome_rounded,
+                        title: 'AI Coach',
+                        subtitle: 'Gemini Online & lokal',
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => MushafDownloadScreen(
-                                onOpenPage: (p) =>
-                                    widget.onOpenTabWithPage(1, p),
+                              builder: (_) => AiCoachScreen(
+                                onSelectPageForReview: (p) {
+                                  Navigator.of(context).pop();
+                                  widget.onOpenTabWithPage(3, p);
+                                },
                               ),
                             ),
                           );
                         },
-                      );
-                    },
+                      ),
+                      ValueListenableBuilder<Set<int>>(
+                        valueListenable:
+                            MushafRepository.instance.downloadedPagesNotifier,
+                        builder: (context, downloaded, _) {
+                          return _SupportMenuTile(
+                            icon: Icons.download_for_offline_rounded,
+                            title: 'Unduh Mushaf',
+                            subtitle: '${downloaded.length}/604 hal. offline',
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => MushafDownloadScreen(
+                                    onOpenPage: (p) =>
+                                        widget.onOpenTabWithPage(1, p),
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                      _SupportMenuTile(
+                        icon: Icons.tune_rounded,
+                        title: 'Profil & Cloud',
+                        subtitle: 'Google Drive, tema, GPS',
+                        onTap: _openProfileSettings,
+                      ),
+                    ],
                   ),
-                  _SupportMenuTile(
-                    icon: Icons.tune_rounded,
-                    title: 'Pengaturan',
-                    subtitle: 'GPS, tema, API key',
-                    onTap: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      );
-                      _refreshStats();
-                    },
-                  ),
-                ],
-              ),
                 ],
               ),
             ),

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/haptic_helper.dart';
 import '../../data/models/user_settings.dart';
 import '../../data/repositories/ai_coach_repository.dart';
+import '../../data/repositories/cloud_backup_service.dart';
 import '../../data/repositories/location_service.dart';
 import '../../data/repositories/settings_repository.dart';
 
@@ -24,6 +26,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _aiTestStatus;
   bool? _aiTestOk;
 
+  bool _cloudBusy = false;
+  String? _cloudStatus;
+  bool? _cloudOk;
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +45,196 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _nameController.dispose();
     _apiKeyController.dispose();
     super.dispose();
+  }
+
+  String _formatSyncTime(String iso) {
+    if (iso.isEmpty) return 'Belum pernah disinkronkan';
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return 'Tersinkron';
+    final d = dt.day.toString().padLeft(2, '0');
+    final mo = dt.month.toString().padLeft(2, '0');
+    final h = dt.hour.toString().padLeft(2, '0');
+    final mi = dt.minute.toString().padLeft(2, '0');
+    return 'Sinkron terakhir: $d/$mo/${dt.year} $h:$mi';
+  }
+
+  Future<void> _signInGoogle() async {
+    if (_cloudBusy) return;
+    HapticHelper.lightTap();
+    setState(() {
+      _cloudBusy = true;
+      _cloudStatus = null;
+    });
+    final res = await CloudBackupService.instance.signInWithGoogle();
+    if (!mounted) return;
+    final latest = SettingsRepository.instance.current;
+    _nameController.text = latest.userName;
+    setState(() {
+      _cloudBusy = false;
+      _cloudOk = res.success;
+      _cloudStatus = res.message;
+    });
+  }
+
+  Future<void> _signOutGoogle() async {
+    if (_cloudBusy) return;
+    HapticHelper.lightTap();
+    setState(() {
+      _cloudBusy = true;
+      _cloudStatus = null;
+    });
+    await CloudBackupService.instance.signOutGoogle();
+    if (!mounted) return;
+    setState(() {
+      _cloudBusy = false;
+      _cloudOk = true;
+      _cloudStatus = 'Berhasil keluar dari akun Google.';
+    });
+  }
+
+  Future<void> _backupToDrive() async {
+    if (_cloudBusy) return;
+    HapticHelper.pageFlip();
+    setState(() {
+      _cloudBusy = true;
+      _cloudStatus = 'Menyimpan progres hafalan ke Google Drive...';
+      _cloudOk = null;
+    });
+    final res = await CloudBackupService.instance.backupToGoogleDrive();
+    if (!mounted) return;
+    setState(() {
+      _cloudBusy = false;
+      _cloudOk = res.success;
+      _cloudStatus = res.message;
+    });
+  }
+
+  Future<void> _restoreFromDrive() async {
+    if (_cloudBusy) return;
+    HapticHelper.lightTap();
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pulihkan dari Google Drive?'),
+        content: const Text(
+          'Catatan hafalan, riwayat kalender, dan target harian di perangkat ini akan diganti dengan cadangan terbaru dari Google Drive Anda.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style:
+                FilledButton.styleFrom(backgroundColor: AppColors.accentSage),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Pulihkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    setState(() {
+      _cloudBusy = true;
+      _cloudStatus = 'Mengunduh cadangan dari Google Drive...';
+      _cloudOk = null;
+    });
+    final res = await CloudBackupService.instance.restoreFromGoogleDrive();
+    if (!mounted) return;
+    final latest = SettingsRepository.instance.current;
+    _nameController.text = latest.userName;
+    _selectedTheme = latest.themeMode;
+    _showSifrMarks = latest.showSifrMarks;
+    setState(() {
+      _cloudBusy = false;
+      _cloudOk = res.success;
+      _cloudStatus = res.message;
+    });
+  }
+
+  Future<void> _copyInstantBackupCode() async {
+    if (_cloudBusy) return;
+    HapticHelper.lightTap();
+    setState(() => _cloudBusy = true);
+    try {
+      final code = await CloudBackupService.instance.exportBackupCode();
+      await Clipboard.setData(ClipboardData(text: code));
+      if (!mounted) return;
+      setState(() {
+        _cloudBusy = false;
+        _cloudOk = true;
+        _cloudStatus =
+            'Kode cadangan disalin! Simpan di Google Keep, catatan, atau kirim ke HP baru.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _cloudBusy = false;
+        _cloudOk = false;
+        _cloudStatus = 'Gagal membuat kode cadangan ($e)';
+      });
+    }
+  }
+
+  Future<void> _openRestoreCodeDialog() async {
+    if (_cloudBusy) return;
+    HapticHelper.lightTap();
+    final ctrl = TextEditingController();
+    final rawCode = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pulihkan dari Kode Cadangan'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Tempel kode cadangan (berawalan MT2:...) yang sebelumnya Anda salin:',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              maxLines: 4,
+              decoration: InputDecoration(
+                hintText: 'MT2:eyJzY2hlbWFWZXJzaW9uIjoy...',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style:
+                FilledButton.styleFrom(backgroundColor: AppColors.accentSage),
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: const Text('Pulihkan Data'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (rawCode == null || !mounted) return;
+
+    setState(() => _cloudBusy = true);
+    final res = await CloudBackupService.instance.importBackupCode(rawCode);
+    if (!mounted) return;
+    final latest = SettingsRepository.instance.current;
+    _nameController.text = latest.userName;
+    _selectedTheme = latest.themeMode;
+    _showSifrMarks = latest.showSifrMarks;
+    setState(() {
+      _cloudBusy = false;
+      _cloudOk = res.success;
+      _cloudStatus = res.message;
+    });
   }
 
   Future<void> _refreshGps() async {
@@ -119,11 +315,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context, settings, _) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Pengaturan'),
+            title: const Text('Profil & Pengaturan'),
           ),
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // 1. Kartu Profil & Cadangan Cloud (Login Google + Google Drive + Kode Instan)
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -134,12 +331,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Profil Penghafal',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    Row(
+                      children: [
+                        if (settings.cloudPhotoUrl.isNotEmpty)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: Image.network(
+                              settings.cloudPhotoUrl,
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const CircleAvatar(
+                                radius: 22,
+                                backgroundColor: AppColors.accentSage,
+                                child: Icon(Icons.person_rounded,
+                                    color: Colors.white),
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.accentSage.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.cloud_sync_rounded,
+                              color: AppColors.accentSage,
+                            ),
+                          ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Profil & Cadangan Cloud',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                settings.isCloudSignedIn
+                                    ? settings.cloudAccountEmail
+                                    : 'Simpan progres hafalan & kalender ke Cloud',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: settings.isCloudSignedIn
+                                      ? AppColors.statusMutqin
+                                      : secondaryText,
+                                  fontWeight: settings.isCloudSignedIn
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _nameController,
                       decoration: InputDecoration(
@@ -149,6 +406,143 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _formatSyncTime(settings.lastCloudSyncIso),
+                      style: TextStyle(fontSize: 11.5, color: secondaryText),
+                    ),
+                    const SizedBox(height: 10),
+
+                    if (!settings.isCloudSignedIn)
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.accentSage,
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          onPressed: _cloudBusy ? null : _signInGoogle,
+                          icon: _cloudBusy
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.login_rounded, size: 18),
+                          label: const Text(
+                            'Masuk dengan Akun Google (Drive Cloud)',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      )
+                    else ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.accentSage,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                              ),
+                              onPressed: _cloudBusy ? null : _backupToDrive,
+                              icon: const Icon(Icons.cloud_upload_rounded,
+                                  size: 17),
+                              label: const Text('Cadangkan',
+                                  style: TextStyle(fontSize: 12.5)),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                              ),
+                              onPressed: _cloudBusy ? null : _restoreFromDrive,
+                              icon: const Icon(Icons.cloud_download_rounded,
+                                  size: 17),
+                              label: const Text('Pulihkan',
+                                  style: TextStyle(fontSize: 12.5)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: _cloudBusy ? null : _signOutGoogle,
+                          icon: const Icon(Icons.logout_rounded, size: 15),
+                          label: const Text('Keluar Akun Google',
+                              style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 8),
+                    Divider(height: 1, color: border),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Cadangan Kode Instan (Tanpa Setup / Pindah HP)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: secondaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed:
+                                _cloudBusy ? null : _copyInstantBackupCode,
+                            icon: const Icon(Icons.copy_all_rounded, size: 16),
+                            label: const Text('Salin Kode',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed:
+                                _cloudBusy ? null : _openRestoreCodeDialog,
+                            icon: const Icon(Icons.restore_rounded, size: 16),
+                            label: const Text('Pulihkan Kode',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    if (_cloudStatus != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: (_cloudOk == false
+                                  ? AppColors.statusCritical
+                                  : AppColors.statusMutqin)
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _cloudStatus!,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: _cloudOk == false
+                                ? AppColors.statusCritical
+                                : AppColors.statusMutqin,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

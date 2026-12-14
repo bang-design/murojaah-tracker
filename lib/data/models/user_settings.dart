@@ -15,6 +15,10 @@ class UserSettings {
   final int lastOpenedPage;
   final String aiApiKey;
   final bool showSifrMarks;
+  final String cloudAccountEmail;
+  final String cloudAccountName;
+  final String cloudPhotoUrl;
+  final String lastCloudSyncIso;
 
   const UserSettings({
     this.userName = 'Penghafal Al-Qur\'an',
@@ -28,7 +32,13 @@ class UserSettings {
     this.lastOpenedPage = 1,
     this.aiApiKey = defaultGeminiApiKey,
     this.showSifrMarks = false,
+    this.cloudAccountEmail = '',
+    this.cloudAccountName = '',
+    this.cloudPhotoUrl = '',
+    this.lastCloudSyncIso = '',
   });
+
+  bool get isCloudSignedIn => cloudAccountEmail.trim().isNotEmpty;
 
   UserSettings copyWith({
     String? userName,
@@ -42,6 +52,10 @@ class UserSettings {
     int? lastOpenedPage,
     String? aiApiKey,
     bool? showSifrMarks,
+    String? cloudAccountEmail,
+    String? cloudAccountName,
+    String? cloudPhotoUrl,
+    String? lastCloudSyncIso,
   }) {
     return UserSettings(
       userName: userName ?? this.userName,
@@ -56,6 +70,10 @@ class UserSettings {
       lastOpenedPage: lastOpenedPage ?? this.lastOpenedPage,
       aiApiKey: aiApiKey ?? this.aiApiKey,
       showSifrMarks: showSifrMarks ?? this.showSifrMarks,
+      cloudAccountEmail: cloudAccountEmail ?? this.cloudAccountEmail,
+      cloudAccountName: cloudAccountName ?? this.cloudAccountName,
+      cloudPhotoUrl: cloudPhotoUrl ?? this.cloudPhotoUrl,
+      lastCloudSyncIso: lastCloudSyncIso ?? this.lastCloudSyncIso,
     );
   }
 }

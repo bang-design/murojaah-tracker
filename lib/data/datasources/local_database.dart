@@ -160,6 +160,31 @@ class LocalDatabase {
     return rows.first['payload'] as String;
   }
 
+  /// Membaca beberapa halaman sekaligus dalam 1 query SQLite untuk pre-warm RAM anti-kedip.
+  Future<Map<int, String>> getCachedPagePayloads(List<int> pageNumbers) async {
+    if (pageNumbers.isEmpty) return const {};
+    if (kIsWeb) {
+      final result = <int, String>{};
+      for (final p in pageNumbers) {
+        final payload = _webCachedPagesFallback[p];
+        if (payload != null) result[p] = payload;
+      }
+      return result;
+    }
+    final placeholders = List.filled(pageNumbers.length, '?').join(',');
+    final rows = await _db!.query(
+      'cached_mushaf_pages',
+      columns: ['page_number', 'payload'],
+      where: 'page_number IN ($placeholders)',
+      whereArgs: pageNumbers,
+    );
+    final result = <int, String>{};
+    for (final r in rows) {
+      result[r['page_number'] as int] = r['payload'] as String;
+    }
+    return result;
+  }
+
   Future<void> saveCachedPagePayload(
     int pageNumber,
     int juzNumber,
@@ -295,6 +320,38 @@ class LocalDatabase {
       orderBy: 'created_at DESC',
     );
     return rows.map(ActivityLog.fromMap).toList();
+  }
+
+  /// Memulihkan seluruh catatan hafalan & riwayat kalender dari cadangan Cloud/Kode
+  /// dalam 1 transaksi atomik.
+  Future<void> replaceAllProgress({
+    required List<PageMemoryStat> stats,
+    required List<ActivityLog> logs,
+  }) async {
+    if (kIsWeb) {
+      _webStatsFallback
+        ..clear()
+        ..addEntries(stats.map((s) => MapEntry(s.pageNumber, s)));
+      _webLogsFallback
+        ..clear()
+        ..addAll(logs);
+      return;
+    }
+    await _db!.transaction((txn) async {
+      await txn.delete('page_stats');
+      await txn.delete('activity_logs');
+      for (final s in stats) {
+        await txn.insert(
+          'page_stats',
+          s.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      for (final log in logs) {
+        final map = log.toMap()..remove('id');
+        await txn.insert('activity_logs', map);
+      }
+    });
   }
 
   Future<int> computeCurrentStreak() async {
