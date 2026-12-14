@@ -222,8 +222,7 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
-                                        'Lihat Ra'sul Ayat di samping
-Tahan layar untuk mengintip',
+                                        "Lihat Ra'sul Ayat di samping\nTahan layar untuk mengintip",
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontSize: 12.5,
