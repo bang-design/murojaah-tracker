@@ -35,10 +35,13 @@ jobs:
             python3 scripts/build_madani_mushaf.py
           fi
 
-      - name: 5. Generate folder native iOS & Android jika belum ada
+      - name: 5. Generate folder native iOS & Android + Terapkan Ikon Aplikasi
         run: |
           if [ ! -d "ios" ] || [ ! -d "android" ]; then
             flutter create --org com.murojaah.tracker --project-name murojaah_tracker --platforms=android,ios .
+          fi
+          if [ -f "scripts/apply_app_icons.py" ]; then
+            python3 scripts/apply_app_icons.py
           fi
 
       - name: 6. Tambahkan Background Audio & Izin Lokasi di Info.plist iOS

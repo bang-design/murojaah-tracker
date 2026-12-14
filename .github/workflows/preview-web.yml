@@ -19,6 +19,14 @@ jobs:
       - name: Ambil kode
         uses: actions/checkout@v4
 
+      - name: Rapikan struktur folder jika di-upload sebagai subfolder
+        run: |
+          SUBDIR=$(find . -maxdepth 2 -mindepth 2 -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
+          if [ -n "$SUBDIR" ] && [ "$SUBDIR" != "." ]; then
+            cp -rf "$SUBDIR"/. .
+            rm -rf "$SUBDIR"
+          fi
+
       - name: Siapkan Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -35,6 +43,9 @@ jobs:
         run: |
           if [ ! -d "web" ]; then
             flutter create --platforms=web .
+          fi
+          if [ -f "scripts/apply_app_icons.py" ]; then
+            python3 scripts/apply_app_icons.py
           fi
 
       - name: Build Flutter Web (Base HREF otomatis sesuai nama repo)

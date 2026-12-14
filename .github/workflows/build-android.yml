@@ -53,10 +53,13 @@ jobs:
             python3 scripts/build_madani_mushaf.py
           fi
 
-      - name: 6. Generate folder native Android & iOS jika belum ada
+      - name: 6. Generate folder native Android & iOS + Terapkan Ikon Aplikasi
         run: |
           if [ ! -d "android" ] || [ ! -d "ios" ]; then
             flutter create --org com.murojaah.tracker --project-name murojaah_tracker --platforms=android,ios .
+          fi
+          if [ -f "scripts/apply_app_icons.py" ]; then
+            python3 scripts/apply_app_icons.py
           fi
 
       - name: 7. Konfigurasi izin AndroidManifest (Internet, Audio & Lokasi GPS)
