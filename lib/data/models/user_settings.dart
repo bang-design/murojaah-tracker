@@ -14,6 +14,7 @@ class UserSettings {
   final int totalTargetPages;
   final int lastOpenedPage;
   final String aiApiKey;
+  final bool showSifrMarks;
 
   const UserSettings({
     this.userName = 'Penghafal Al-Qur\'an',
@@ -26,6 +27,7 @@ class UserSettings {
     this.totalTargetPages = 604,
     this.lastOpenedPage = 1,
     this.aiApiKey = defaultGeminiApiKey,
+    this.showSifrMarks = false,
   });
 
   UserSettings copyWith({
@@ -39,6 +41,7 @@ class UserSettings {
     int? totalTargetPages,
     int? lastOpenedPage,
     String? aiApiKey,
+    bool? showSifrMarks,
   }) {
     return UserSettings(
       userName: userName ?? this.userName,
@@ -52,6 +55,7 @@ class UserSettings {
       totalTargetPages: totalTargetPages ?? this.totalTargetPages,
       lastOpenedPage: lastOpenedPage ?? this.lastOpenedPage,
       aiApiKey: aiApiKey ?? this.aiApiKey,
+      showSifrMarks: showSifrMarks ?? this.showSifrMarks,
     );
   }
 }

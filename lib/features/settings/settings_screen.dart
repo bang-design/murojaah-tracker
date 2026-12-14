@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/haptic_helper.dart';
 import '../../data/models/user_settings.dart';
+import '../../data/repositories/ai_coach_repository.dart';
 import '../../data/repositories/location_service.dart';
 import '../../data/repositories/settings_repository.dart';
 
@@ -16,7 +17,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _nameController;
   late TextEditingController _apiKeyController;
   late ThemeMode _selectedTheme;
+  late bool _showSifrMarks;
   bool _updatingLocation = false;
+  bool _testingAi = false;
+  String? _aiTestStatus;
+  bool? _aiTestOk;
 
   @override
   void initState() {
@@ -25,6 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _nameController = TextEditingController(text: s.userName);
     _apiKeyController = TextEditingController(text: s.aiApiKey);
     _selectedTheme = s.themeMode;
+    _showSifrMarks = s.showSifrMarks;
   }
 
   @override
@@ -49,6 +55,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _testAiConnection() async {
+    if (_testingAi) return;
+    HapticHelper.lightTap();
+    setState(() {
+      _testingAi = true;
+      _aiTestStatus = null;
+    });
+    final res = await AiCoachRepository.instance
+        .testConnection(_apiKeyController.text.trim());
+    if (!mounted) return;
+    setState(() {
+      _testingAi = false;
+      _aiTestOk = res.success;
+      _aiTestStatus = res.message;
+    });
+  }
+
   Future<void> _save() async {
     HapticHelper.pageFlip();
     final current = SettingsRepository.instance.current;
@@ -59,6 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : _nameController.text.trim(),
         themeMode: _selectedTheme,
         aiApiKey: _apiKeyController.text.trim(),
+        showSifrMarks: _showSifrMarks,
       ),
     );
     if (!mounted) return;
@@ -76,6 +100,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
     final border =
         isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return ValueListenableBuilder<UserSettings>(
       valueListenable: SettingsRepository.instance.notifier,
@@ -129,6 +155,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
+                      'Tampilan Teks Mushaf (Rasm Utsmani KFGQPC)',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Tampilkan Tanda Sifr (Bulatan Kecil Alif)',
+                        style: TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        'Nonaktifkan agar lafadz seperti قَالُوا dan آمَنُوا tampil bersih tanpa simbol bulatan di belakang Alif.',
+                        style: TextStyle(fontSize: 11.5, color: secondaryText),
+                      ),
+                      value: _showSifrMarks,
+                      activeColor: AppColors.accentSage,
+                      onChanged: (val) {
+                        HapticHelper.lightTap();
+                        setState(() => _showSifrMarks = val);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
                       'Lokasi Online (GPS & Alamat Saat Ini)',
                       style:
                           TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
@@ -145,12 +211,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       'Koordinat: ${settings.latitude.toStringAsFixed(4)}, ${settings.longitude.toStringAsFixed(4)}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: isDark
-                            ? AppColors.darkTextSecondary
-                            : AppColors.lightTextSecondary,
-                      ),
+                      style: TextStyle(fontSize: 11.5, color: secondaryText),
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
@@ -161,7 +222,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ? const SizedBox(
                                 width: 15,
                                 height: 15,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.my_location_rounded, size: 17),
                         label: Text(_updatingLocation
@@ -253,25 +315,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Terhubung otomatis ke Google Gemini saat online untuk analisis tahfidz personal, dan otomatis beralih ke analisis lokal saat offline.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? AppColors.darkTextSecondary
-                            : AppColors.lightTextSecondary,
-                      ),
+                      'Mendukung Vertex AI Express Key (AQ...), Google AI Studio Key (AIza...), dan OpenAI Key (sk-...).',
+                      style: TextStyle(fontSize: 12, color: secondaryText),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _apiKeyController,
                       obscureText: true,
                       decoration: InputDecoration(
-                        labelText: 'Gemini / OpenAI API Key',
+                        labelText: 'Vertex / Gemini / OpenAI API Key',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _testingAi ? null : _testAiConnection,
+                        icon: _testingAi
+                            ? const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.bolt_rounded, size: 18),
+                        label: Text(_testingAi
+                            ? 'Menguji Koneksi Gemini...'
+                            : 'Tes Koneksi AI Sekarang'),
+                      ),
+                    ),
+                    if (_aiTestStatus != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: (_aiTestOk == true
+                                  ? AppColors.statusMutqin
+                                  : AppColors.statusCritical)
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _aiTestStatus!,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: _aiTestOk == true
+                                ? AppColors.statusMutqin
+                                : AppColors.statusCritical,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -308,9 +406,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.45,
-                        color: isDark
-                            ? AppColors.darkTextSecondary
-                            : AppColors.lightTextSecondary,
+                        color: secondaryText,
                       ),
                     ),
                   ],

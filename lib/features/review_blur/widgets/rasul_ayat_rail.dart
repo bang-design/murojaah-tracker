@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/quran_text_sanitizer.dart';
+import '../../../data/repositories/settings_repository.dart';
 import '../../../data/models/mushaf_page.dart';
 
 class RasulAyatRail extends StatelessWidget {

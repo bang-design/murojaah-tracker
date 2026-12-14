@@ -38,6 +38,7 @@ class SettingsRepository {
       aiApiKey: (savedKey == null || savedKey.isEmpty)
           ? UserSettings.defaultGeminiApiKey
           : savedKey,
+      showSifrMarks: _prefs?.getBool('show_sifr_marks') ?? false,
     );
   }
 
@@ -58,6 +59,7 @@ class SettingsRepository {
     await _prefs?.setInt('total_target_pages', next.totalTargetPages);
     await _prefs?.setInt('last_opened_page', next.lastOpenedPage);
     await _prefs?.setString('ai_api_key', next.aiApiKey);
+    await _prefs?.setBool('show_sifr_marks', next.showSifrMarks);
   }
 
   Future<void> cycleThemeMode() async {

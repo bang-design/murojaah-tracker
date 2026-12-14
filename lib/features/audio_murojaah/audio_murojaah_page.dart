@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/quran_text_sanitizer.dart';
+import '../../data/repositories/settings_repository.dart';
 import '../../core/utils/haptic_helper.dart';
 import '../../data/models/mushaf_page.dart';
 import '../../data/repositories/mushaf_repository.dart';
@@ -305,7 +307,7 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            verse.arabic,
+                            QuranTextSanitizer.format(verse.arabic, showSifrMarks: SettingsRepository.instance.current.showSifrMarks),
                             textDirection: TextDirection.rtl,
                             style: AppTypography.quranStyle(fontSize: 19),
                           ),

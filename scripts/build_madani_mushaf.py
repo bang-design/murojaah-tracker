@@ -270,7 +270,7 @@ def register_fonts_in_pubspec(has_kfgqpc, jakarta_entries):
 def build_single_page(page_num, chapters_map):
     url = (
         f"https://api.quran.com/api/v4/verses/by_page/{page_num}"
-        "?words=true&word_fields=text_uthmani,line_number&per_page=50"
+        "?words=true&word_fields=text_qpc_hafs,text_uthmani,line_number&per_page=50"
     )
     data = fetch_json(url)
     verses_raw = data.get("verses", [])
@@ -301,7 +301,7 @@ def build_single_page(page_num, chapters_map):
 
         for w in words:
             lnum = w.get("line_number")
-            txt = w.get("text_uthmani", "").strip()
+            txt = (w.get("text_qpc_hafs") or w.get("text_uthmani") or "").strip()
             char_type = w.get("char_type_name", "word")
             pos = w.get("position", 0)
 

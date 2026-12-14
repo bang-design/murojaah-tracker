@@ -19,23 +19,34 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   final ScrollController _scrollController = ScrollController();
   final List<ChatMessage> _messages = [];
   bool _sending = false;
+  String _activeBadge = 'Gemini AI';
 
   @override
   void initState() {
     super.initState();
-    final hasOnlineKey =
-        SettingsRepository.instance.current.aiApiKey.trim().isNotEmpty;
-    _messages.add(
-      ChatMessage(
-        text:
-            'Assalamu\'alaikum **${SettingsRepository.instance.current.userName}**! '
-            'Saya **AI Coach Tahfidz** (${hasOnlineKey ? "Gemini AI Online + Data Lokal SQLite" : "Mode Offline Lokal"}).\n\n'
-            'Saya membaca progres hafalan, titik halaman yang sering di-peek, dan waktu sholat di **${SettingsRepository.instance.current.currentAddress}**. '
-            'Silakan pilih pertanyaan cepat di atas atau tulis target hafalanmu!',
-        isUser: false,
-        timestamp: DateTime.now(),
-      ),
-    );
+    _initGreeting();
+  }
+
+  void _initGreeting() {
+    final settings = SettingsRepository.instance.current;
+    final key = settings.aiApiKey.trim();
+    _activeBadge = key.isEmpty
+        ? 'Offline Lokal'
+        : (key.startsWith('AQ.') ? 'Vertex Gemini' : 'Gemini Online');
+
+    _messages
+      ..clear()
+      ..add(
+        ChatMessage(
+          text:
+              'Assalamu\'alaikum **${settings.userName}**! Saya **AI Gemini Coach**.\n\n'
+              'Kamu bebas menanyakan **apa saja** di sini—mulai dari pertanyaan umum, sains, tafsir, tajwid, curhat, hingga analisis jadwal murojaah & titik rawan hafalanmu.',
+          isUser: false,
+          timestamp: DateTime.now(),
+          sourceLabel: _activeBadge,
+          isOnline: key.isNotEmpty,
+        ),
+      );
   }
 
   Future<void> _sendPrompt(String text) async {
@@ -61,6 +72,9 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     if (!mounted) return;
     setState(() {
       _messages.add(reply);
+      if (reply.sourceLabel != null && reply.sourceLabel!.isNotEmpty) {
+        _activeBadge = reply.isOnline ? 'Gemini Online' : 'Offline';
+      }
       _sending = false;
     });
     _scrollToBottom();
@@ -90,17 +104,22 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     final parts = raw.split('**');
     for (int i = 0; i < parts.length; i++) {
       final isBold = i.isOdd;
-      spans.add(
-        TextSpan(
-          text: parts[i],
-          style: TextStyle(
-            color: baseColor,
-            fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
-            height: 1.48,
-            fontSize: 13.5,
+      final subParts = parts[i].split('_');
+      for (int j = 0; j < subParts.length; j++) {
+        final isItalic = j.isOdd && subParts.length > 2;
+        spans.add(
+          TextSpan(
+            text: subParts[j],
+            style: TextStyle(
+              color: isItalic ? baseColor.withValues(alpha: 0.72) : baseColor,
+              fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
+              fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
+              height: 1.48,
+              fontSize: isItalic ? 12 : 13.5,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
     return TextSpan(children: spans);
   }
@@ -111,15 +130,14 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
     final border =
         isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder;
-    final hasKey =
-        SettingsRepository.instance.current.aiApiKey.trim().isNotEmpty;
+    final secondaryText =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Coach Tahfidz'),
+        title: const Text('AI Coach Gemini'),
         actions: [
           Container(
-            margin: const EdgeInsets.only(right: 14),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: AppColors.accentSage.withValues(alpha: 0.14),
@@ -132,7 +150,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                     size: 14, color: AppColors.accentSage),
                 const SizedBox(width: 4),
                 Text(
-                  hasKey ? 'Gemini Online' : 'Offline Lokal',
+                  _activeBadge,
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -141,6 +159,14 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Mulai obrolan baru',
+            onPressed: () {
+              HapticHelper.lightTap();
+              setState(_initGreeting);
+            },
+            icon: const Icon(Icons.refresh_rounded, size: 20),
           ),
         ],
       ),
@@ -153,28 +179,27 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
               children: [
                 ActionChip(
                   avatar: const Icon(Icons.schedule_rounded, size: 16),
-                  label: const Text('Jadwal murojaah ba\'da sholat'),
+                  label: const Text('Jadwal murojaah hari ini'),
                   onPressed: () => _sendPrompt(
                       'Susun jadwal murojaah hari ini berdasarkan waktu sholat terdekat dan halaman prioritas saya'),
                 ),
                 const SizedBox(width: 8),
                 ActionChip(
-                  avatar: const Icon(Icons.analytics_rounded, size: 16),
-                  label: const Text('Evaluasi titik rawan lupa'),
+                  avatar: const Icon(Icons.menu_book_rounded, size: 16),
+                  label: const Text('Tafsir & tajwid'),
                   onPressed: () => _sendPrompt(
-                      'Evaluasi mendalam titik rawan hafalan saya dari data peek dan skor ingatan'),
+                      'Jelaskan secara ringkas hukum bacaan mad thabi\'i dan contohnya di Al-Fatihah'),
                 ),
                 const SizedBox(width: 8),
                 ActionChip(
-                  avatar: const Icon(Icons.menu_book_rounded, size: 16),
-                  label: const Text('Tips ayat mutasyabihat'),
+                  avatar: const Icon(Icons.lightbulb_outline_rounded, size: 16),
+                  label: const Text('Tanya bebas'),
                   onPressed: () => _sendPrompt(
-                      'Berikan strategi praktis mengatasi ayat mutasyabihat di Mushaf Madinah 15 baris'),
+                      'Berikan 3 kebiasaan kecil yang membuat fokus belajar dan daya ingat meningkat drastis'),
                 ),
               ],
             ),
           ),
-
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
@@ -195,7 +220,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(14),
                     constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.85,
+                      maxWidth: MediaQuery.of(context).size.width * 0.86,
                     ),
                     decoration: BoxDecoration(
                       color: msg.isUser ? AppColors.accentSage : surface,
@@ -218,6 +243,34 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                                 'Uji Halaman ${msg.recommendedPage} Sekarang'),
                           ),
                         ],
+                        if (!msg.isUser && msg.sourceLabel != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                msg.isOnline
+                                    ? Icons.cloud_done_rounded
+                                    : Icons.cloud_off_rounded,
+                                size: 11,
+                                color: msg.isOnline
+                                    ? AppColors.accentSage
+                                    : secondaryText,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                msg.sourceLabel!,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: msg.isOnline
+                                      ? AppColors.accentSage
+                                      : secondaryText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -225,7 +278,6 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
               },
             ),
           ),
-
           if (_sending)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -239,18 +291,15 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'AI Coach sedang menyusun analisis...',
+                    'Gemini sedang mengetik jawaban...',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.lightTextSecondary,
+                      color: secondaryText,
                     ),
                   ),
                 ],
               ),
             ),
-
           SafeArea(
             top: false,
             child: Padding(
@@ -260,8 +309,9 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                   Expanded(
                     child: TextField(
                       controller: _controller,
+                      textInputAction: TextInputAction.send,
                       decoration: InputDecoration(
-                        hintText: 'Tanya AI Coach Tahfidz...',
+                        hintText: 'Tanya apa saja ke AI Gemini...',
                         filled: true,
                         fillColor: surface,
                         contentPadding: const EdgeInsets.symmetric(
