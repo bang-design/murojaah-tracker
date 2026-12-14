@@ -263,7 +263,7 @@ class CloudBackupService {
           message: 'Struktur cadangan tidak dikenali.',
         );
       }
-      return applyBackupPayload(decoded);
+      return await applyBackupPayload(decoded);
     } catch (_) {
       return const CloudActionResult(
         success: false,
@@ -443,7 +443,7 @@ class CloudBackupService {
         );
       }
 
-      return applyBackupPayload(
+      return await applyBackupPayload(
         decoded,
         syncedAtIso: DateTime.now().toIso8601String(),
       );
