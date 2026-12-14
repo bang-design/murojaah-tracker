@@ -242,12 +242,14 @@ class AiCoachRepository {
     String apiKey,
   ) async {
     try {
-      final encodedKey = Uri.encodeQueryComponent(apiKey);
       final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models?key=$encodedKey&pageSize=100',
+        'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',
       );
       final res = await http
-          .get(uri, headers: const {'Accept': 'application/json'})
+          .get(uri, headers: {
+            'Accept': 'application/json',
+            'X-goog-api-key': apiKey,
+          })
           .timeout(const Duration(seconds: 12));
 
       if (res.statusCode != 200) return const [];
@@ -333,14 +335,18 @@ class AiCoachRepository {
     required List<Map<String, dynamic>> contents,
   }) async {
     try {
-      final encodedKey = Uri.encodeQueryComponent(apiKey);
-      final uri = Uri.parse('$baseUrl?key=$encodedKey');
+      final isGenerativeApi =
+          baseUrl.contains('generativelanguage.googleapis.com');
+      final uri = isGenerativeApi
+          ? Uri.parse(baseUrl)
+          : Uri.parse('$baseUrl?key=${Uri.encodeQueryComponent(apiKey)}');
       final res = await http
           .post(
             uri,
-            headers: const {
+            headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
+              if (isGenerativeApi) 'X-goog-api-key': apiKey,
             },
             body: jsonEncode({
               'systemInstruction': {
@@ -445,33 +451,31 @@ class AiCoachRepository {
       _workingEndpointCache.remove(apiKey);
     }
 
-    // 2. Daftar prioritas terbaru (Gemini 3.5 Flash Lite & model terbaru)
+    // 2. Daftar prioritas utama: gemini-flash-latest dengan header X-goog-api-key
     final endpoints = isVertexExpressKey
         ? const [
-            ('Vertex AI • Gemini 3.5 Flash Lite',
-                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash-lite:generateContent'),
-            ('Vertex AI • Gemini 3.5 Flash',
-                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash:generateContent'),
-            ('Vertex AI • Gemini 2.5 Flash Lite',
-                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent'),
-            ('Vertex AI • Gemini 2.5 Flash',
-                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent'),
-            ('Vertex AI • Gemini 2.0 Flash',
-                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash-001:generateContent'),
-          ]
-        : const [
-            ('Gemini 3.5 Flash Lite',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent'),
-            ('Gemini 3.5 Flash',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent'),
-            ('Gemini Flash Lite Latest',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent'),
             ('Gemini Flash Latest',
                 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent'),
-            ('Gemini 3 Flash Preview',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent'),
+            ('Gemini Flash Lite Latest',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent'),
+            ('Gemini 2.5 Flash',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'),
+            ('Vertex AI • Gemini 2.5 Flash',
+                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent'),
+            ('Vertex AI • Gemini 2.5 Flash Lite',
+                'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent'),
+          ]
+        : const [
+            ('Gemini Flash Latest',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent'),
+            ('Gemini Flash Lite Latest',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent'),
+            ('Gemini 2.5 Flash',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'),
             ('Gemini 2.5 Flash Lite',
                 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent'),
+            ('Gemini 3 Flash Preview',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent'),
           ];
 
     final triedUrls = <String>{};
@@ -690,7 +694,7 @@ class AiCoachRepository {
         text:
             '**Strategi Ayat Mutasyabihat (Mushaf Madinah 15 Baris):**\n\n'
             '1. **Ikat Posisi Baris:** Ingat posisi halaman ganjil (kanan) / genap (kiri) serta nomor baris 1-15.\n'
-            '2. **Latihan Ra\'sul Ayat:** Tutup halaman di tab **Blur** dan sambung hanya dari 2 kata pembuka di margin luar.'
+            '2. **Latihan Ra\'sul Ayat:** Tutup halaman di tab **Muroja\'ah** dan sambung hanya dari 2 kata pembuka di margin luar.'
             '$errorNote',
         isUser: false,
         timestamp: DateTime.now(),

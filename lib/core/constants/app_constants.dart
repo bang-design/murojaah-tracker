@@ -1,6 +1,6 @@
 class AppConstants {
   static const String appName = 'Murojaah Tracker';
-  static const String appVersion = '2.0.0';
+  static const String appVersion = '2.1.0';
   static const int totalMushafPages = 604;
   static const int totalJuz = 30;
   static const int linesPerPage = 15;

@@ -7,10 +7,11 @@ Aplikasi Murojaah & Tahfidz Al-Qur'an 15 Baris standar Mushaf Madinah untuk **An
 2. **Mushaf Madinah 15 Baris Asli + Pinch-to-Zoom:**
    - **Tatap Muka vs Buka Lembaran Baru:** Geser datar untuk halaman satu bukaan (ganjil <-> genap) dengan getaran tipis; efek balik halaman 3D + bayangan lipatan untuk membuka lembaran baru (genap <-> ganjil berikutnya) dengan getaran lebih terasa.
    - **Bayangan Lipatan Jilid (Spine):** Otomatis di kiri untuk halaman ganjil (kanan) dan di kanan untuk halaman genap (kiri).
-   - **Pinch-to-Zoom (100%–300%) + Ketuk Ganda + Tombol `+/-`:** Geser halaman otomatis terkunci saat layar diperbesar agar tidak tidak sengaja berpindah halaman.
-3. **Murojaah Blur Geser + Ra'sul Ayat Margin Luar:** Bisa digeser antar halaman, dilengkapi Hold-to-Peek, Pinch-to-Zoom, serta bilah *Ra'sul Ayat* di margin luar (kanan untuk halaman ganjil, kiri untuk halaman genap).
+   - **Pinch-to-Zoom (Cubit 2 Jari) + Ketuk Ganda:** Layar bersih tanpa tombol atau angka persentase zoom yang mengganggu hafalan. Geser halaman otomatis terkunci saat layar diperbesar agar tidak tidak sengaja berpindah halaman.
+3. **Mode Muroja'ah Geser + Ra'sul Ayat Lebar (Multi-Ayat Sebaris):** Bisa digeser antar halaman, dilengkapi Hold-to-Peek, Pinch-to-Zoom, serta bilah *Ra'sul Ayat* di margin luar (kanan untuk halaman ganjil, kiri untuk halaman genap).
 4. **Audio Murojaah Normal (LTR):** Kontrol pemutar rata kiri-ke-kanan dengan pengulangan per ayat maupun per halaman (`1x`, `3x`, `5x`, `10x`, `∞ Loop`).
-5. **Statistik 30 Juz, Kalender Hafalan, Target & Estimasi Khatam, AI Coach Tahfidz, dan Pengaturan Tema 3 Mode (Terang / Gelap / Ikuti HP).**
+5. **Unduh Mushaf On-Demand & Cache Lokal (Per Halaman / Per Juz / 30 Juz):** Aplikasi tetap ringan karena hanya merender halaman yang sudah diunduh di cache lokal, lengkap dengan menu unduhan di Beranda.
+6. **Statistik 30 Juz, Kalender Hafalan, Target & Estimasi Khatam, AI Coach Tahfidz, dan Pengaturan Tema 3 Mode (Terang / Gelap / Ikuti HP).**
 
 ## Cara Build di GitHub Actions
 1. Ekstrak ZIP ini dan unggah isinya ke repositori GitHub baru.

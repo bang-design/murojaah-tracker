@@ -11,6 +11,7 @@ import '../../data/repositories/mushaf_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../ai_coach/ai_coach_screen.dart';
 import '../calendar/calendar_screen.dart';
+import '../downloads/mushaf_download_screen.dart';
 import '../settings/settings_screen.dart';
 import '../stats/stats_screen.dart';
 import '../targets/targets_screen.dart';
@@ -720,7 +721,7 @@ class _HomeHubPageState extends State<HomeHubPage> {
                   Expanded(
                     child: _PrimaryFeatureCard(
                       icon: Icons.blur_on_rounded,
-                      title: 'Blur Uji',
+                      title: "Muroja'ah",
                       subtitle: 'Ra\'sul Ayat',
                       color: AppColors.accentGold,
                       onTap: () => widget.onOpenTab(3),
@@ -820,6 +821,27 @@ class _HomeHubPageState extends State<HomeHubPage> {
                             },
                           ),
                         ),
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<Set<int>>(
+                    valueListenable:
+                        MushafRepository.instance.downloadedPagesNotifier,
+                    builder: (context, downloaded, _) {
+                      return _SupportMenuTile(
+                        icon: Icons.download_for_offline_rounded,
+                        title: 'Unduh Mushaf',
+                        subtitle: '${downloaded.length}/604 hal. offline',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => MushafDownloadScreen(
+                                onOpenPage: (p) =>
+                                    widget.onOpenTabWithPage(1, p),
+                              ),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),

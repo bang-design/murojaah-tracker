@@ -11,7 +11,8 @@ class InteractiveMushafPager extends StatefulWidget {
   final ValueChanged<int> onPageChanged;
   final Widget Function(BuildContext context, MushafPage page) pageBuilder;
   final EdgeInsetsGeometry pagePadding;
-  final bool showZoomControls;
+  final bool fullScreen;
+  final VoidCallback? onExitFullScreen;
 
   const InteractiveMushafPager({
     super.key,
@@ -19,7 +20,8 @@ class InteractiveMushafPager extends StatefulWidget {
     required this.onPageChanged,
     required this.pageBuilder,
     this.pagePadding = const EdgeInsets.all(12),
-    this.showZoomControls = true,
+    this.fullScreen = false,
+    this.onExitFullScreen,
   });
 
   @override
@@ -100,14 +102,10 @@ class _InteractiveMushafPagerState extends State<InteractiveMushafPager> {
   /// Buka Lembaran Baru (genap -> ganjil berikutnya, atau ganjil -> genap sebelumnya)
   bool _isSheetFlipTransition(int index, double delta) {
     final pageNum = index + 1;
-    // Maju ke halaman berikutnya (delta < 0 di PageView RTL/LTR)
     if (delta < 0) {
-      // Dari halaman genap (kiri) ke ganjil berikutnya (kanan) = balik lembar baru!
       return pageNum.isEven;
     }
-    // Mundur ke halaman sebelumnya (delta > 0)
     if (delta > 0) {
-      // Dari halaman ganjil (kanan) ke genap sebelumnya (kiri) = balik lembar sebelumnya!
       return pageNum.isOdd && pageNum > 1;
     }
     return false;
@@ -115,158 +113,403 @@ class _InteractiveMushafPagerState extends State<InteractiveMushafPager> {
 
   @override
   Widget build(BuildContext context) {
+    // Sistem zoom murni cubit (pinch-to-zoom) & ketuk ganda tanpa tombol/angka persentase
+    return GestureDetector(
+      onDoubleTap: () {
+        _setZoom(_isZoomed ? 1.0 : 1.75);
+      },
+      child: InteractiveViewer(
+        transformationController: _zoomController,
+        minScale: AppConstants.minZoomScale,
+        maxScale: AppConstants.maxZoomScale,
+        panEnabled: _isZoomed,
+        scaleEnabled: true,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: PageView.builder(
+            controller: _pageController,
+            physics: _isZoomed
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
+            allowImplicitScrolling: false,
+            itemCount: AppConstants.totalMushafPages,
+            onPageChanged: (index) {
+              final nextPage = index + 1;
+              final prevPage = widget.currentPage;
+              final isNewSheet = (prevPage.isEven && nextPage == prevPage + 1) ||
+                  (prevPage.isOdd && nextPage == prevPage - 1);
+              if (isNewSheet) {
+                HapticHelper.pageFlip();
+              } else {
+                HapticHelper.lightTap();
+              }
+              widget.onPageChanged(nextPage);
+            },
+            itemBuilder: (context, index) {
+              final pageNumber = index + 1;
+              final delta = index - _currentPageOffset;
+              final isSheetFlip = _isSheetFlipTransition(index, delta);
+
+              Widget content = Directionality(
+                textDirection: TextDirection.ltr,
+                child: Padding(
+                  padding: widget.pagePadding,
+                  child: _CachedMushafPageSlot(
+                    pageNumber: pageNumber,
+                    fullScreen: widget.fullScreen,
+                    onExitFullScreen: widget.onExitFullScreen,
+                    pageBuilder: widget.pageBuilder,
+                  ),
+                ),
+              );
+
+              if (isSheetFlip && delta.abs() > 0.001 && delta.abs() < 1.0) {
+                final angle = (delta * math.pi * 0.42).clamp(-1.3, 1.3);
+                final foldShadow = (delta.abs() * 0.35).clamp(0.0, 0.35);
+                content = Transform(
+                  alignment: delta < 0
+                      ? Alignment.centerLeft
+                      : Alignment.centerRight,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateY(angle),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      content,
+                      IgnorePointer(
+                        child: Container(
+                          color: Colors.black.withValues(alpha: foldShadow),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return content;
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CachedMushafPageSlot extends StatefulWidget {
+  final int pageNumber;
+  final bool fullScreen;
+  final VoidCallback? onExitFullScreen;
+  final Widget Function(BuildContext context, MushafPage page) pageBuilder;
+
+  const _CachedMushafPageSlot({
+    required this.pageNumber,
+    required this.fullScreen,
+    required this.onExitFullScreen,
+    required this.pageBuilder,
+  });
+
+  @override
+  State<_CachedMushafPageSlot> createState() => _CachedMushafPageSlotState();
+}
+
+class _CachedMushafPageSlotState extends State<_CachedMushafPageSlot> {
+  Future<MushafPage?>? _pageFuture;
+  bool _downloading = false;
+  String? _downloadStatus;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshCachedFuture();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CachedMushafPageSlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pageNumber != widget.pageNumber) {
+      _downloading = false;
+      _downloadStatus = null;
+      _errorText = null;
+      _refreshCachedFuture();
+    }
+  }
+
+  void _refreshCachedFuture() {
+    if (MushafRepository.instance.isPageDownloaded(widget.pageNumber)) {
+      _pageFuture = MushafRepository.instance.loadCachedPage(widget.pageNumber);
+    } else {
+      _pageFuture = null;
+    }
+  }
+
+  Future<void> _downloadSinglePage() async {
+    if (_downloading) return;
+    HapticHelper.lightTap();
+    setState(() {
+      _downloading = true;
+      _errorText = null;
+      _downloadStatus = 'Mengunduh Halaman ${widget.pageNumber}...';
+    });
+    try {
+      await MushafRepository.instance.downloadPage(widget.pageNumber);
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _downloadStatus = null;
+        _refreshCachedFuture();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _downloadStatus = null;
+        _errorText = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  Future<void> _downloadWholeJuz() async {
+    if (_downloading) return;
+    final juz = AppConstants.juzForPage(widget.pageNumber);
+    HapticHelper.pageFlip();
+    setState(() {
+      _downloading = true;
+      _errorText = null;
+      _downloadStatus = 'Mengunduh Juz $juz...';
+    });
+    try {
+      await MushafRepository.instance.downloadJuz(
+        juz,
+        onProgress: (done, total) {
+          if (!mounted) return;
+          setState(() {
+            _downloadStatus = 'Mengunduh Juz $juz ($done/$total hal.)...';
+          });
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _downloadStatus = null;
+        _refreshCachedFuture();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _downloadStatus = null;
+        _errorText = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final border =
+        isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder;
+    final juz = AppConstants.juzForPage(widget.pageNumber);
 
-    return Stack(
-      children: [
-        GestureDetector(
-          onDoubleTap: () {
-            _setZoom(_isZoomed ? 1.0 : 1.75);
-          },
-          child: InteractiveViewer(
-            transformationController: _zoomController,
-            minScale: AppConstants.minZoomScale,
-            maxScale: AppConstants.maxZoomScale,
-            panEnabled: _isZoomed,
-            scaleEnabled: true,
-            child: Directionality(
-              textDirection: TextDirection.rtl,
-              child: PageView.builder(
-                controller: _pageController,
-                // Kunci geser halaman saat sedang di-zoom agar jari bebas menggeser area baca
-                physics: _isZoomed
-                    ? const NeverScrollableScrollPhysics()
-                    : const BouncingScrollPhysics(),
-                allowImplicitScrolling: true,
-                itemCount: AppConstants.totalMushafPages,
-                onPageChanged: (index) {
-                  final nextPage = index + 1;
-                  final prevPage = widget.currentPage;
-                  final isNewSheet = (prevPage.isEven && nextPage == prevPage + 1) ||
-                      (prevPage.isOdd && nextPage == prevPage - 1);
-                  if (isNewSheet) {
-                    HapticHelper.pageFlip();
-                  } else {
-                    HapticHelper.lightTap();
-                  }
-                  widget.onPageChanged(nextPage);
-                },
-                itemBuilder: (context, index) {
-                  final pageData =
-                      MushafRepository.instance.getPageSync(index + 1);
-                  final delta = index - _currentPageOffset;
-                  final isSheetFlip = _isSheetFlipTransition(index, delta);
-
-                  Widget content = Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Padding(
-                      padding: widget.pagePadding,
-                      child: widget.pageBuilder(context, pageData),
+    return ValueListenableBuilder<Set<int>>(
+      valueListenable: MushafRepository.instance.downloadedPagesNotifier,
+      builder: (context, downloadedSet, _) {
+        final isDownloaded = downloadedSet.contains(widget.pageNumber);
+        if (!isDownloaded) {
+          return Container(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(widget.fullScreen ? 12 : 20),
+              border: Border.all(color: border, width: 1.4),
+            ),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'الجزء $juz',
+                      textDirection: TextDirection.rtl,
+                      style: AppTypography.quranStyle(
+                        fontSize: 13,
+                        color: isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.lightTextSecondary,
+                      ),
                     ),
-                  );
-
-                  if (isSheetFlip && delta.abs() > 0.001 && delta.abs() < 1.0) {
-                    final angle = (delta * math.pi * 0.42).clamp(-1.3, 1.3);
-                    final foldShadow = (delta.abs() * 0.35).clamp(0.0, 0.35);
-                    content = Transform(
-                      alignment: delta < 0
-                          ? Alignment.centerLeft
-                          : Alignment.centerRight,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0012)
-                        ..rotateY(angle),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          content,
-                          IgnorePointer(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.accentSage.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${widget.pageNumber} • ${widget.pageNumber.isOdd ? "Kanan" : "Kiri"}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.accentSage,
+                            ),
+                          ),
+                        ),
+                        if (widget.fullScreen &&
+                            widget.onExitFullScreen != null) ...[
+                          const SizedBox(width: 6),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: widget.onExitFullScreen,
                             child: Container(
-                              color: Colors.black.withValues(alpha: foldShadow),
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: AppColors.accentSage
+                                    .withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(
+                                Icons.fullscreen_exit_rounded,
+                                size: 16,
+                                color: AppColors.accentSage,
+                              ),
                             ),
                           ),
                         ],
-                      ),
-                    );
-                  }
-
-                  return content;
-                },
-              ),
-            ),
-          ),
-        ),
-
-        // Kontrol Zoom Mengambang (-, 100%, +) ramah penglihatan
-        if (widget.showZoomControls)
-          Positioned(
-            left: 18,
-            bottom: 96,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: (isDark ? AppColors.darkSurface : AppColors.lightSurface)
-                    .withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark
-                      ? AppColors.darkPaperBorder
-                      : AppColors.lightPaperBorder,
+                      ],
+                    ),
+                    const SizedBox(width: 24),
+                  ],
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: _zoomScale > 1.01
-                        ? () => _setZoom(_zoomScale - 0.35)
-                        : null,
-                    child: Padding(
-                      padding: const EdgeInsets.all(5),
-                      child: Icon(
-                        Icons.remove_rounded,
-                        size: 16,
-                        color: _zoomScale > 1.01
-                            ? AppColors.accentSage
-                            : Colors.grey,
+                Divider(height: 12, color: border),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.accentSage.withValues(alpha: 0.12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.cloud_download_rounded,
+                              size: 32,
+                              color: AppColors.accentSage,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Halaman ${widget.pageNumber} Belum Diunduh',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Unduh halaman ini sekali agar terender sempurna dan tersimpan di cache lokal untuk pemakaian offline maupun online.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: isDark
+                                  ? AppColors.darkTextSecondary
+                                  : AppColors.lightTextSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          if (_downloading) ...[
+                            const CircularProgressIndicator(
+                              color: AppColors.accentSage,
+                            ),
+                            if (_downloadStatus != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _downloadStatus!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.accentSage,
+                                ),
+                              ),
+                            ],
+                          ] else ...[
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.accentSage,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 11,
+                                ),
+                              ),
+                              onPressed: _downloadSinglePage,
+                              icon: const Icon(Icons.download_rounded, size: 18),
+                              label: Text('Unduh Halaman ${widget.pageNumber}'),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _downloadWholeJuz,
+                              icon: const Icon(Icons.library_books_rounded,
+                                  size: 18),
+                              label: Text('Unduh Lengkap Juz $juz'),
+                            ),
+                          ],
+                          if (_errorText != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              _errorText!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.redAccent,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => _setZoom(1.0),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        '${(_zoomScale * 100).round()}%',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.accentSage,
-                        ),
-                      ),
-                    ),
-                  ),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: _zoomScale < AppConstants.maxZoomScale - 0.05
-                        ? () => _setZoom(_zoomScale + 0.35)
-                        : null,
-                    child: Padding(
-                      padding: const EdgeInsets.all(5),
-                      child: Icon(
-                        Icons.add_rounded,
-                        size: 16,
-                        color: _zoomScale < AppConstants.maxZoomScale - 0.05
-                            ? AppColors.accentSage
-                            : Colors.grey,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ),
-      ],
+          );
+        }
+
+        _pageFuture ??=
+            MushafRepository.instance.loadCachedPage(widget.pageNumber);
+
+        return FutureBuilder<MushafPage?>(
+          future: _pageFuture,
+          builder: (context, snapshot) {
+            final page = snapshot.data;
+            if (page == null) {
+              return Container(
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius:
+                      BorderRadius.circular(widget.fullScreen ? 12 : 20),
+                  border: Border.all(color: border, width: 1.4),
+                ),
+                alignment: Alignment.center,
+                child: const CircularProgressIndicator(
+                  color: AppColors.accentSage,
+                ),
+              );
+            }
+            return widget.pageBuilder(context, page);
+          },
+        );
+      },
     );
   }
 }

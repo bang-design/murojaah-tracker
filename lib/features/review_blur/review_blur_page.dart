@@ -11,12 +11,14 @@ import 'widgets/rasul_ayat_rail.dart';
 class ReviewBlurPage extends StatefulWidget {
   final int currentPage;
   final bool fullScreen;
+  final VoidCallback? onExitFullScreen;
   final ValueChanged<int> onPageChanged;
 
   const ReviewBlurPage({
     super.key,
     required this.currentPage,
     this.fullScreen = false,
+    this.onExitFullScreen,
     required this.onPageChanged,
   });
 
@@ -45,8 +47,8 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
 
     return Padding(
       padding: widget.fullScreen
-          ? const EdgeInsets.fromLTRB(6, 10, 6, 10)
-          : const EdgeInsets.fromLTRB(12, 68, 12, 92),
+          ? const EdgeInsets.fromLTRB(5, 10, 5, 10)
+          : const EdgeInsets.fromLTRB(10, 68, 10, 92),
       child: Column(
         children: [
           if (!widget.fullScreen) ...[
@@ -61,8 +63,9 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     decoration: BoxDecoration(
-                      color:
-                          isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                      color: isDark
+                          ? AppColors.darkSurface
+                          : AppColors.lightSurface,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: isDark
@@ -84,7 +87,7 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                         Text(
                           _useCurtainMode
                               ? 'Mode Tutup'
-                              : 'Blur ${(_blurLevel * 100).round()}%',
+                              : "Muroja'ah ${(_blurLevel * 100).round()}%",
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -131,7 +134,7 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Murojaah Hal. ${widget.currentPage} tersimpan (${_sessionPeeks}x intip)',
+                          "Muroja'ah Hal. ${widget.currentPage} tersimpan (${_sessionPeeks}x intip)",
                         ),
                         behavior: SnackBarBehavior.floating,
                         duration: const Duration(seconds: 2),
@@ -154,7 +157,8 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
             child: InteractiveMushafPager(
               currentPage: widget.currentPage,
               onPageChanged: widget.onPageChanged,
-              showZoomControls: false,
+              fullScreen: widget.fullScreen,
+              onExitFullScreen: widget.onExitFullScreen,
               pagePadding: EdgeInsets.zero,
               pageBuilder: (context, pageData) {
                 final isRightPage = pageData.pageNumber.isOdd;
@@ -193,65 +197,86 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                           Mushaf15LineSheet(
                             page: pageData,
                             fullScreen: widget.fullScreen,
+                            onExitFullScreen: widget.onExitFullScreen,
+                            compactMode: true,
                           ),
                           if (!_isPeeking)
                             if (_useCurtainMode)
-                              Container(
-                                color: (isDark
-                                        ? AppColors.darkSurface
-                                        : AppColors.lightSurface)
-                                    .withValues(alpha: 0.96),
-                                alignment: Alignment.center,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.touch_app_rounded,
-                                      size: 28,
-                                      color: AppColors.accentSage,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'Lihat Ra\'sul Ayat di margin luar\nTahan layar untuk mengintip',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: isDark
-                                            ? AppColors.darkTextSecondary
-                                            : AppColors.lightTextSecondary,
+                              // Sisakan header atas agar tombol keluar fullscreen tetap bisa ditekan
+                              Positioned.fill(
+                                top: widget.fullScreen ? 36 : 0,
+                                child: Container(
+                                  color: (isDark
+                                          ? AppColors.darkSurface
+                                          : AppColors.lightSurface)
+                                      .withValues(alpha: 0.96),
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.all(10),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.touch_app_rounded,
+                                        size: 28,
+                                        color: AppColors.accentSage,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Lihat Ra'sul Ayat di samping
+Tahan layar untuk mengintip',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: isDark
+                                              ? AppColors.darkTextSecondary
+                                              : AppColors.lightTextSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               )
                             else
-                              BackdropFilter(
-                                filter: ImageFilter.blur(
-                                  sigmaX: AppConstants.defaultBlurSigma *
-                                      (_blurLevel * 2),
-                                  sigmaY: AppConstants.defaultBlurSigma *
-                                      (_blurLevel * 2),
-                                ),
-                                child: Container(
-                                  color: (isDark ? Colors.black : Colors.white)
-                                      .withValues(alpha: 0.18),
-                                  alignment: Alignment.bottomCenter,
-                                  padding: const EdgeInsets.only(bottom: 14),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.55),
-                                      borderRadius: BorderRadius.circular(20),
+                              Positioned.fill(
+                                top: widget.fullScreen ? 36 : 0,
+                                child: ClipRect(
+                                  child: BackdropFilter(
+                                    filter: ImageFilter.blur(
+                                      sigmaX: AppConstants.defaultBlurSigma *
+                                          (_blurLevel * 2),
+                                      sigmaY: AppConstants.defaultBlurSigma *
+                                          (_blurLevel * 2),
                                     ),
-                                    child: const Text(
-                                      'Tahan layar untuk intip • Geser untuk pindah halaman',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                    child: Container(
+                                      color: (isDark
+                                              ? Colors.black
+                                              : Colors.white)
+                                          .withValues(alpha: 0.18),
+                                      alignment: Alignment.bottomCenter,
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: widget.fullScreen
+                                          ? const SizedBox.shrink()
+                                          : Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: Colors.black
+                                                    .withValues(alpha: 0.55),
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                              ),
+                                              child: const Text(
+                                                'Tahan layar untuk intip',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
                                     ),
                                   ),
                                 ),
@@ -267,12 +292,18 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                   children: isRightPage
                       ? [
                           mushafSheet,
-                          const SizedBox(width: 8),
-                          RasulAyatRail(page: pageData),
+                          const SizedBox(width: 6),
+                          RasulAyatRail(
+                            page: pageData,
+                            fullScreen: widget.fullScreen,
+                          ),
                         ]
                       : [
-                          RasulAyatRail(page: pageData),
-                          const SizedBox(width: 8),
+                          RasulAyatRail(
+                            page: pageData,
+                            fullScreen: widget.fullScreen,
+                          ),
+                          const SizedBox(width: 6),
                           mushafSheet,
                         ],
                 );

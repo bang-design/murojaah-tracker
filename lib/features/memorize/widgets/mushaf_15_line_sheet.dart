@@ -11,6 +11,8 @@ class Mushaf15LineSheet extends StatelessWidget {
   final int? highlightedLine;
   final ValueChanged<int>? onLineTap;
   final bool fullScreen;
+  final VoidCallback? onExitFullScreen;
+  final bool compactMode;
 
   const Mushaf15LineSheet({
     super.key,
@@ -18,6 +20,8 @@ class Mushaf15LineSheet extends StatelessWidget {
     this.highlightedLine,
     this.onLineTap,
     this.fullScreen = false,
+    this.onExitFullScreen,
+    this.compactMode = false,
   });
 
   bool _isStandaloneMarkToken(String token) {
@@ -61,6 +65,55 @@ class Mushaf15LineSheet extends StatelessWidget {
     return tp.width;
   }
 
+  /// Menentukan apakah baris dirender rata tengah seperti mushaf Madani asli:
+  /// - Halaman 1 (Al-Fatihah) & Halaman 2 (5 ayat awal Al-Baqarah) selalu rata tengah
+  /// - Baris penutup surah / baris surah pendek yang tidak penuh tidak dipaksa justify melar
+  bool _shouldCenterLine({
+    required int pageNumber,
+    required bool isLastLineOfSurah,
+    required bool isShortSurahSection,
+    required int tokenCount,
+    required double fillRatio,
+  }) {
+    if (pageNumber == 1 || pageNumber == 2) return true;
+    if (tokenCount <= 2) return true;
+    if (isLastLineOfSurah && fillRatio < 0.88) return true;
+    if (isShortSurahSection && fillRatio < 0.84) return true;
+    if (fillRatio < 0.72) return true;
+    return false;
+  }
+
+  /// Deteksi blok surah pendek (misalnya Al-Ikhlas, Al-Falaq, An-Nas, Al-Kautsar, dll.)
+  /// yaitu blok ayat di antara header/bismillah hingga header berikutnya yang hanya <= 5 baris.
+  bool _isInShortSurahBlock(int lineIndex) {
+    int start = lineIndex;
+    while (start > 0) {
+      final prev = page.lines[start - 1];
+      if (prev.isHeader || prev.isBismillah || prev.text.trim().isEmpty) {
+        break;
+      }
+      start--;
+    }
+
+    int end = lineIndex;
+    while (end + 1 < page.lines.length) {
+      final next = page.lines[end + 1];
+      if (next.isHeader || next.isBismillah || next.text.trim().isEmpty) {
+        break;
+      }
+      end++;
+    }
+
+    final hasSurahStartAbove = start > 0 &&
+        (page.lines[start - 1].isHeader || page.lines[start - 1].isBismillah);
+    final hasSurahEndBelow = end == page.lines.length - 1 ||
+        page.lines[end + 1].isHeader ||
+        page.lines[end + 1].text.trim().isEmpty;
+
+    final blockLength = end - start + 1;
+    return hasSurahStartAbove && hasSurahEndBelow && blockLength <= 5;
+  }
+
   Widget _buildLineText({
     required MushafLine line,
     required String displayLineText,
@@ -70,6 +123,7 @@ class Mushaf15LineSheet extends StatelessWidget {
     required bool isDimmed,
     required TextScaler textScaler,
     required bool isLastLineOfSurah,
+    required bool isShortSurahSection,
   }) {
     if (displayLineText.trim().isEmpty) {
       return const SizedBox.shrink();
@@ -78,7 +132,7 @@ class Mushaf15LineSheet extends StatelessWidget {
     final effectiveColor =
         isDimmed ? textColor.withValues(alpha: 0.24) : textColor;
 
-    // Header nama surat & Bismillah tetap rata tengah sesuai standar Mushaf Madinah
+    // Header nama surat & Bismillah selalu rata tengah sesuai standar Mushaf Madinah
     if (line.isHeader || line.isBismillah) {
       return FittedBox(
         fit: BoxFit.scaleDown,
@@ -90,8 +144,8 @@ class Mushaf15LineSheet extends StatelessWidget {
           maxLines: 1,
           style: AppTypography.quranStyle(
             fontSize: line.isHeader
-                ? (baseFontSize * 0.86).clamp(15.0, 22.0)
-                : (baseFontSize * 0.90).clamp(16.0, 23.0),
+                ? (baseFontSize * 0.86).clamp(13.5, 22.0)
+                : (baseFontSize * 0.90).clamp(14.5, 23.0),
             height: 1.32,
             color: effectiveColor,
           ),
@@ -108,7 +162,6 @@ class Mushaf15LineSheet extends StatelessWidget {
     final tokens = _tokenizeArabicLine(displayLineText);
     if (tokens.isEmpty) return const SizedBox.shrink();
 
-    // Ukur lebar alami tiap kata dengan font KFGQPC (letterSpacing tetap 0.0)
     double tokensWidthSum = 0.0;
     for (final t in tokens) {
       tokensWidthSum += _measureTextWidth(t, lineStyle, textScaler);
@@ -128,7 +181,7 @@ class Mushaf15LineSheet extends StatelessWidget {
           child: Text(
             displayLineText,
             textDirection: TextDirection.rtl,
-            textAlign: TextAlign.right,
+            textAlign: TextAlign.center,
             maxLines: 1,
             style: lineStyle,
           ),
@@ -136,28 +189,31 @@ class Mushaf15LineSheet extends StatelessWidget {
       );
     }
 
-    // Cek apakah ini baris penutup surat yang sangat pendek (1-2 kata) agar tidak renggang ekstrem
     final fillRatio = fullJoinedWidth / usableWidth;
-    final isVeryShortTail = tokens.length == 1 ||
-        (tokens.length == 2 && fillRatio < 0.52) ||
-        (isLastLineOfSurah && tokens.length <= 3 && fillRatio < 0.45);
-
-    if (isVeryShortTail) {
-      // Sesuai urutan baca Arab (rata kanan / RTL start), bukan rata tengah
+    if (_shouldCenterLine(
+      pageNumber: page.pageNumber,
+      isLastLineOfSurah: isLastLineOfSurah,
+      isShortSurahSection: isShortSurahSection,
+      tokenCount: tokens.length,
+      fillRatio: fillRatio,
+    )) {
       return Align(
-        alignment: Alignment.centerRight,
-        child: Text(
-          displayLineText,
-          textDirection: TextDirection.rtl,
-          textAlign: TextAlign.right,
-          maxLines: 1,
-          style: lineStyle,
+        alignment: Alignment.center,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.center,
+          child: Text(
+            displayLineText,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            style: lineStyle,
+          ),
         ),
       );
     }
 
-    // Justify penuh kanan-ke-kiri standar Mushaf Madinah 15 baris:
-    // Jarak antar-kata melebar merata tanpa mengubah letterSpacing di dalam kata Arab.
+    // Justify penuh kanan-ke-kiri standar Mushaf Madinah 15 baris untuk halaman penuh
     return SizedBox(
       width: usableWidth,
       child: Row(
@@ -221,7 +277,7 @@ class Mushaf15LineSheet extends StatelessWidget {
                   bottom: 0,
                   left: isRightPage ? 0 : null,
                   right: isRightPage ? null : 0,
-                  width: 20,
+                  width: compactMode ? 14 : 20,
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -245,7 +301,7 @@ class Mushaf15LineSheet extends StatelessWidget {
 
                 Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: fullScreen ? 10 : 12,
+                    horizontal: compactMode ? 6 : (fullScreen ? 10 : 12),
                     vertical: fullScreen ? 8 : 10,
                   ),
                   child: Column(
@@ -257,28 +313,60 @@ class Mushaf15LineSheet extends StatelessWidget {
                             'الجزء ${page.juzNumber}',
                             textDirection: TextDirection.rtl,
                             style: AppTypography.quranStyle(
-                              fontSize: 13,
+                              fontSize: compactMode ? 11.5 : 13,
                               color: isDark
                                   ? AppColors.darkTextSecondary
                                   : AppColors.lightTextSecondary,
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color:
-                                  AppColors.accentSage.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '${page.pageNumber} • ${isRightPage ? "Kanan" : "Kiri"}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.accentSage,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: compactMode ? 6 : 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentSage
+                                      .withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  compactMode
+                                      ? '${page.pageNumber}'
+                                      : '${page.pageNumber} • ${isRightPage ? "Kanan" : "Kiri"}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.accentSage,
+                                  ),
+                                ),
                               ),
-                            ),
+                              if (fullScreen && onExitFullScreen != null) ...[
+                                const SizedBox(width: 5),
+                                Tooltip(
+                                  message: 'Keluar Layar Penuh',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: onExitFullScreen,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.accentSage
+                                            .withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(
+                                        Icons.fullscreen_exit_rounded,
+                                        size: 16,
+                                        color: AppColors.accentSage,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                           Flexible(
                             child: Text(
@@ -286,7 +374,7 @@ class Mushaf15LineSheet extends StatelessWidget {
                               textDirection: TextDirection.rtl,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.quranStyle(
-                                fontSize: 14,
+                                fontSize: compactMode ? 12 : 14,
                                 color: textColor,
                               ),
                             ),
@@ -304,12 +392,15 @@ class Mushaf15LineSheet extends StatelessWidget {
                             ),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compactMode ? 4 : 8,
+                            vertical: 3,
+                          ),
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               final usableWidth =
-                                  (constraints.maxWidth - 12).clamp(80.0, 1200.0);
+                                  (constraints.maxWidth - (compactMode ? 6 : 12))
+                                      .clamp(60.0, 1200.0);
                               final lineSlotHeight =
                                   (constraints.maxHeight / 15.0)
                                       .clamp(16.0, 68.0);
@@ -318,7 +409,7 @@ class Mushaf15LineSheet extends StatelessWidget {
                                     lineSlotHeight * 0.62,
                                     usableWidth * 0.072,
                                   )
-                                  .clamp(15.0, 26.0);
+                                  .clamp(13.0, 26.0);
 
                               return Column(
                                 children: List.generate(page.lines.length, (i) {
@@ -329,6 +420,8 @@ class Mushaf15LineSheet extends StatelessWidget {
                                   final isLastLineOfSurah = nextLine == null ||
                                       nextLine.isHeader ||
                                       nextLine.text.trim().isEmpty;
+                                  final isShortSurahSection =
+                                      _isInShortSurahBlock(i);
 
                                   final isDimmed = highlightedLine != null &&
                                       highlightedLine != line.lineNumber &&
@@ -359,8 +452,9 @@ class Mushaf15LineSheet extends StatelessWidget {
                                             ? const EdgeInsets.symmetric(
                                                 vertical: 1.5)
                                             : EdgeInsets.zero,
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6),
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: compactMode ? 3 : 6,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: isFocused
                                               ? AppColors.accentSage
@@ -388,6 +482,8 @@ class Mushaf15LineSheet extends StatelessWidget {
                                           isDimmed: isDimmed,
                                           textScaler: textScaler,
                                           isLastLineOfSurah: isLastLineOfSurah,
+                                          isShortSurahSection:
+                                              isShortSurahSection,
                                         ),
                                       ),
                                     ),

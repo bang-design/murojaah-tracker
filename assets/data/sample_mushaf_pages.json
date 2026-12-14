@@ -11,7 +11,8 @@
         "text": "سُورَةُ الفَاتِحَةِ",
         "isHeader": true,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 2,
@@ -21,7 +22,13 @@
         "rasulAyat": {
           "ayah": 1,
           "snippet": "بِسْمِ ٱللَّهِ..."
-        }
+        },
+        "rasulAyatList": [
+          {
+            "ayah": 1,
+            "snippet": "بِسْمِ ٱللَّهِ..."
+          }
+        ]
       },
       {
         "lineNumber": 3,
@@ -31,7 +38,17 @@
         "rasulAyat": {
           "ayah": 2,
           "snippet": "ٱلْحَمْدُ لِلَّهِ..."
-        }
+        },
+        "rasulAyatList": [
+          {
+            "ayah": 2,
+            "snippet": "ٱلْحَمْدُ لِلَّهِ..."
+          },
+          {
+            "ayah": 3,
+            "snippet": "ٱلرَّحْمَٰنِ ٱلرَّحِيمِ..."
+          }
+        ]
       },
       {
         "lineNumber": 4,
@@ -41,7 +58,17 @@
         "rasulAyat": {
           "ayah": 4,
           "snippet": "مَٰلِكِ يَوْمِ..."
-        }
+        },
+        "rasulAyatList": [
+          {
+            "ayah": 4,
+            "snippet": "مَٰلِكِ يَوْمِ..."
+          },
+          {
+            "ayah": 5,
+            "snippet": "إِيَّاكَ نَعْبُدُ..."
+          }
+        ]
       },
       {
         "lineNumber": 5,
@@ -51,77 +78,97 @@
         "rasulAyat": {
           "ayah": 6,
           "snippet": "ٱهْدِنَا ٱلصِّرَٰطَ..."
-        }
+        },
+        "rasulAyatList": [
+          {
+            "ayah": 6,
+            "snippet": "ٱهْدِنَا ٱلصِّرَٰطَ..."
+          },
+          {
+            "ayah": 7,
+            "snippet": "صِرَٰطَ ٱلَّذِينَ..."
+          }
+        ]
       },
       {
         "lineNumber": 6,
         "text": "عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ ٧",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 7,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 8,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 9,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 10,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 11,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 12,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 13,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 14,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 15,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       }
     ],
     "verses": [
@@ -181,14 +228,16 @@
         "text": "سُورَةُ البَقَرَةِ",
         "isHeader": true,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 2,
         "text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
         "isHeader": false,
         "isBismillah": true,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 3,
@@ -198,7 +247,17 @@
         "rasulAyat": {
           "ayah": 1,
           "snippet": "الٓمٓ..."
-        }
+        },
+        "rasulAyatList": [
+          {
+            "ayah": 1,
+            "snippet": "الٓمٓ..."
+          },
+          {
+            "ayah": 2,
+            "snippet": "ذَٰلِكَ ٱلْكِتَٰبُ..."
+          }
+        ]
       },
       {
         "lineNumber": 4,
@@ -208,7 +267,13 @@
         "rasulAyat": {
           "ayah": 3,
           "snippet": "ٱلَّذِينَ يُؤْمِنُونَ..."
-        }
+        },
+        "rasulAyatList": [
+          {
+            "ayah": 3,
+            "snippet": "ٱلَّذِينَ يُؤْمِنُونَ..."
+          }
+        ]
       },
       {
         "lineNumber": 5,
@@ -218,14 +283,21 @@
         "rasulAyat": {
           "ayah": 4,
           "snippet": "وَٱلَّذِينَ يُؤْمِنُونَ..."
-        }
+        },
+        "rasulAyatList": [
+          {
+            "ayah": 4,
+            "snippet": "وَٱلَّذِينَ يُؤْمِنُونَ..."
+          }
+        ]
       },
       {
         "lineNumber": 6,
         "text": "وَمَآ أُنزِلَ مِن قَبْلِكَ وَبِٱلْءَاخِرَةِ هُمْ يُوقِنُونَ ٤",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 7,
@@ -235,63 +307,77 @@
         "rasulAyat": {
           "ayah": 5,
           "snippet": "أُو۟لَٰٓئِكَ عَلَىٰ..."
-        }
+        },
+        "rasulAyatList": [
+          {
+            "ayah": 5,
+            "snippet": "أُو۟لَٰٓئِكَ عَلَىٰ..."
+          }
+        ]
       },
       {
         "lineNumber": 8,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 9,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 10,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 11,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 12,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 13,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 14,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       },
       {
         "lineNumber": 15,
         "text": "",
         "isHeader": false,
         "isBismillah": false,
-        "rasulAyat": null
+        "rasulAyat": null,
+        "rasulAyatList": []
       }
     ],
     "verses": [

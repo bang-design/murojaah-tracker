@@ -13,6 +13,11 @@ class RasulAyatMarker {
       snippet: json['snippet'] as String,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'ayah': ayah,
+        'snippet': snippet,
+      };
 }
 
 class MushafLine {
@@ -20,27 +25,50 @@ class MushafLine {
   final String text;
   final bool isHeader;
   final bool isBismillah;
-  final RasulAyatMarker? rasulAyat;
+  final List<RasulAyatMarker> rasulAyatList;
 
   const MushafLine({
     required this.lineNumber,
     required this.text,
     this.isHeader = false,
     this.isBismillah = false,
-    this.rasulAyat,
+    this.rasulAyatList = const [],
   });
 
+  RasulAyatMarker? get rasulAyat =>
+      rasulAyatList.isNotEmpty ? rasulAyatList.first : null;
+
   factory MushafLine.fromJson(Map<String, dynamic> json) {
+    final markers = <RasulAyatMarker>[];
+    if (json['rasulAyatList'] is List) {
+      for (final item in json['rasulAyatList'] as List<dynamic>) {
+        if (item is Map<String, dynamic>) {
+          markers.add(RasulAyatMarker.fromJson(item));
+        }
+      }
+    } else if (json['rasulAyat'] != null) {
+      markers.add(
+        RasulAyatMarker.fromJson(json['rasulAyat'] as Map<String, dynamic>),
+      );
+    }
+
     return MushafLine(
       lineNumber: json['lineNumber'] as int,
       text: json['text'] as String,
       isHeader: json['isHeader'] as bool? ?? false,
       isBismillah: json['isBismillah'] as bool? ?? false,
-      rasulAyat: json['rasulAyat'] != null
-          ? RasulAyatMarker.fromJson(json['rasulAyat'] as Map<String, dynamic>)
-          : null,
+      rasulAyatList: markers,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'lineNumber': lineNumber,
+        'text': text,
+        'isHeader': isHeader,
+        'isBismillah': isBismillah,
+        'rasulAyat': rasulAyat?.toJson(),
+        'rasulAyatList': rasulAyatList.map((e) => e.toJson()).toList(),
+      };
 }
 
 class MushafVerseAudio {
@@ -64,6 +92,13 @@ class MushafVerseAudio {
       audioUrl: json['audioUrl'] as String,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'ayah': ayah,
+        'surah': surah,
+        'arabic': arabic,
+        'audioUrl': audioUrl,
+      };
 }
 
 class MushafPage {
@@ -91,7 +126,8 @@ class MushafPage {
       surahName: json['surahName'] as String,
       surahNameLatin: json['surahNameLatin'] as String,
       juzNumber: json['juzNumber'] as int,
-      isRightPage: json['isRightPage'] as bool? ?? (json['pageNumber'] as int).isOdd,
+      isRightPage:
+          json['isRightPage'] as bool? ?? (json['pageNumber'] as int).isOdd,
       lines: (json['lines'] as List<dynamic>)
           .map((e) => MushafLine.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -100,4 +136,14 @@ class MushafPage {
           .toList(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'pageNumber': pageNumber,
+        'surahName': surahName,
+        'surahNameLatin': surahNameLatin,
+        'juzNumber': juzNumber,
+        'isRightPage': isRightPage,
+        'lines': lines.map((e) => e.toJson()).toList(),
+        'verses': verses.map((e) => e.toJson()).toList(),
+      };
 }

@@ -321,7 +321,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       border: Border.all(color: border),
                     ),
                     child: const Text(
-                      'Belum ada catatan halaman. Tandai hafalan di tab Hafalan atau uji di tab Blur.',
+                      'Belum ada catatan halaman. Tandai hafalan di tab Hafalan atau uji di tab Muroja\'ah.',
                     ),
                   )
                 else
@@ -395,7 +395,7 @@ class _StatsScreenState extends State<StatsScreen> {
                           TextButton(
                             onPressed: () =>
                                 widget.onSelectPageForReview(stat.pageNumber),
-                            child: const Text('Uji Blur'),
+                            child: const Text("Muroja'ah"),
                           ),
                         ],
                       ),

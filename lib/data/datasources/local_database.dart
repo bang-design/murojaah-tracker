@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import '../../core/constants/app_constants.dart';
 import '../models/activity_log.dart';
 import '../models/page_memory_stat.dart';
 
@@ -11,6 +12,7 @@ class LocalDatabase {
   Database? _db;
   final Map<int, PageMemoryStat> _webStatsFallback = {};
   final List<ActivityLog> _webLogsFallback = [];
+  final Map<int, String> _webCachedPagesFallback = {};
 
   Future<void> init() async {
     if (kIsWeb) {
@@ -24,7 +26,7 @@ class LocalDatabase {
 
     _db = await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE page_stats (
@@ -45,6 +47,14 @@ class LocalDatabase {
             created_at TEXT NOT NULL
           )
         ''');
+        await db.execute('''
+          CREATE TABLE cached_mushaf_pages (
+            page_number INTEGER PRIMARY KEY,
+            juz_number INTEGER NOT NULL,
+            payload TEXT NOT NULL,
+            downloaded_at TEXT NOT NULL
+          )
+        ''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -56,6 +66,16 @@ class LocalDatabase {
               activity_type TEXT NOT NULL,
               peek_count INTEGER NOT NULL DEFAULT 0,
               created_at TEXT NOT NULL
+            )
+          ''');
+        }
+        if (oldVersion < 3) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS cached_mushaf_pages (
+              page_number INTEGER PRIMARY KEY,
+              juz_number INTEGER NOT NULL,
+              payload TEXT NOT NULL,
+              downloaded_at TEXT NOT NULL
             )
           ''');
         }
@@ -113,6 +133,91 @@ class LocalDatabase {
       createdAt: now,
     ));
   }
+
+  // ---------------- Cache Halaman Mushaf Lokal ----------------
+
+  Future<Set<int>> getDownloadedPageNumbers() async {
+    if (kIsWeb) {
+      return _webCachedPagesFallback.keys.toSet();
+    }
+    final rows =
+        await _db!.query('cached_mushaf_pages', columns: ['page_number']);
+    return rows.map((r) => r['page_number'] as int).toSet();
+  }
+
+  Future<String?> getCachedPagePayload(int pageNumber) async {
+    if (kIsWeb) {
+      return _webCachedPagesFallback[pageNumber];
+    }
+    final rows = await _db!.query(
+      'cached_mushaf_pages',
+      columns: ['payload'],
+      where: 'page_number = ?',
+      whereArgs: [pageNumber],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['payload'] as String;
+  }
+
+  Future<void> saveCachedPagePayload(
+    int pageNumber,
+    int juzNumber,
+    String payload,
+  ) async {
+    if (kIsWeb) {
+      _webCachedPagesFallback[pageNumber] = payload;
+      return;
+    }
+    await _db!.insert(
+      'cached_mushaf_pages',
+      {
+        'page_number': pageNumber,
+        'juz_number': juzNumber,
+        'payload': payload,
+        'downloaded_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteCachedPage(int pageNumber) async {
+    if (kIsWeb) {
+      _webCachedPagesFallback.remove(pageNumber);
+      return;
+    }
+    await _db!.delete(
+      'cached_mushaf_pages',
+      where: 'page_number = ?',
+      whereArgs: [pageNumber],
+    );
+  }
+
+  Future<void> deleteCachedJuz(int juzNumber) async {
+    if (kIsWeb) {
+      final start = AppConstants.juzStartPage(juzNumber);
+      final end = AppConstants.juzEndPage(juzNumber);
+      for (int p = start; p <= end; p++) {
+        _webCachedPagesFallback.remove(p);
+      }
+      return;
+    }
+    await _db!.delete(
+      'cached_mushaf_pages',
+      where: 'juz_number = ?',
+      whereArgs: [juzNumber],
+    );
+  }
+
+  Future<void> clearAllCachedPages() async {
+    if (kIsWeb) {
+      _webCachedPagesFallback.clear();
+      return;
+    }
+    await _db!.delete('cached_mushaf_pages');
+  }
+
+  // ---------------- Statistik & Log Aktivitas ----------------
 
   Future<List<PageMemoryStat>> getAllStats() async {
     if (kIsWeb) {

@@ -23,6 +23,14 @@ class SettingsRepository {
     };
 
     final savedKey = _prefs?.getString('ai_api_key');
+    const legacyKey = 'AQ.Ab8RN6Jn16Szjy5es_vb7S2fYA-x4WkWEDuBNfDbj0VmBlX0Cg';
+    final resolvedApiKey =
+        (savedKey == null || savedKey.isEmpty || savedKey == legacyKey)
+            ? UserSettings.defaultGeminiApiKey
+            : savedKey;
+    if (savedKey == legacyKey) {
+      await _prefs?.setString('ai_api_key', UserSettings.defaultGeminiApiKey);
+    }
 
     notifier.value = UserSettings(
       userName: _prefs?.getString('user_name') ?? 'Penghafal Al-Qur\'an',
@@ -35,9 +43,7 @@ class SettingsRepository {
       dailyMurojaahPagesTarget: _prefs?.getInt('daily_murojaah_target') ?? 3,
       totalTargetPages: _prefs?.getInt('total_target_pages') ?? 604,
       lastOpenedPage: _prefs?.getInt('last_opened_page') ?? 1,
-      aiApiKey: (savedKey == null || savedKey.isEmpty)
-          ? UserSettings.defaultGeminiApiKey
-          : savedKey,
+      aiApiKey: resolvedApiKey,
       showSifrMarks: _prefs?.getBool('show_sifr_marks') ?? false,
     );
   }

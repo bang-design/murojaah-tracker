@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class UserSettings {
   static const String defaultGeminiApiKey =
-      'AQ.Ab8RN6Jn16Szjy5es_vb7S2fYA-x4WkWEDuBNfDbj0VmBlX0Cg';
+      'AQ.Ab8RN6J7OfUvOARrGvn-FH1tAGR2MM5eoEtd98KaLbKI_4gnDg';
 
   final String userName;
   final String currentAddress;

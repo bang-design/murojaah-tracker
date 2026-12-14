@@ -120,6 +120,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       MemorizePage(
         currentPage: _currentPage,
         fullScreen: isFullScreenActive,
+        onExitFullScreen: () => _setFullScreen(false),
         onPageChanged: _updatePage,
       ),
       AudioMurojaahPage(
@@ -129,6 +130,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ReviewBlurPage(
         currentPage: _currentPage,
         fullScreen: isFullScreenActive,
+        onExitFullScreen: () => _setFullScreen(false),
         onPageChanged: _updatePage,
       ),
     ];
@@ -147,7 +149,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: pages,
             ),
 
-            // Top Floating Header hanya muncul di tab Mushaf (Hafalan, Audio, Blur) saat tidak Full Screen
+            // Top Floating Header hanya muncul di tab Mushaf (Hafalan, Audio, Muroja'ah) saat tidak Full Screen
             if (showTopOverlay)
               Positioned(
                 top: 8,
@@ -200,7 +202,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Tombol Full Screen Nyata (khusus tab Hafalan & Blur)
+                        // Tombol Full Screen Nyata (khusus tab Hafalan & Muroja'ah)
                         if (supportsFullScreen) ...[
                           IconButton.filledTonal(
                             style: IconButton.styleFrom(
@@ -259,64 +261,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
 
-            // Tombol Keluar Full Screen nyata yang jelas & mudah ditekan saat mode Layar Penuh aktif
-            if (isFullScreenActive)
-              Positioned(
-                right: 14,
-                bottom: 18,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(24),
-                    onTap: () => _setFullScreen(false),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: (isDark
-                                ? AppColors.darkSurface
-                                : AppColors.lightSurface)
-                            .withValues(alpha: 0.90),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: AppColors.accentSage.withValues(alpha: 0.55),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.18),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.fullscreen_exit_rounded,
-                            size: 18,
-                            color: AppColors.accentSage,
-                          ),
-                          SizedBox(width: 5),
-                          Text(
-                            'Keluar',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.accentSage,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-            // Floating Bottom Navigation Pill (4 Tab: Beranda, Hafalan, Audio, Blur)
+            // Floating Bottom Navigation Pill (4 Tab: Beranda, Hafalan, Audio, Muroja'ah)
             if (!isFullScreenActive)
               Positioned(
-                bottom: isHomeTab ? MediaQuery.paddingOf(context).bottom + 14 : 14,
+                bottom:
+                    isHomeTab ? MediaQuery.paddingOf(context).bottom + 14 : 14,
                 left: 16,
                 right: 16,
                 child: Container(
@@ -335,8 +284,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color:
-                            Colors.black.withValues(alpha: isDark ? 0.38 : 0.08),
+                        color: Colors.black
+                            .withValues(alpha: isDark ? 0.38 : 0.08),
                         blurRadius: 20,
                         offset: const Offset(0, 8),
                       ),
@@ -375,7 +324,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       _NavPillItem(
                         icon: Icons.blur_on_rounded,
-                        label: 'Blur',
+                        label: "Muroja'ah",
                         selected: _selectedIndex == 3,
                         onTap: () {
                           HapticHelper.lightTap();
@@ -413,7 +362,7 @@ class _NavPillItem extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
           decoration: BoxDecoration(
             color: selected ? AppColors.accentSage : Colors.transparent,
             borderRadius: BorderRadius.circular(24),
@@ -423,16 +372,20 @@ class _NavPillItem extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: 18,
+                size: 17,
                 color: selected ? Colors.white : Colors.grey,
               ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : Colors.grey,
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : Colors.grey,
+                  ),
                 ),
               ),
             ],

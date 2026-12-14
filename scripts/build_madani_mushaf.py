@@ -339,11 +339,10 @@ def build_single_page(page_num, chapters_map):
 
         if first_word_line and first_two_words:
             snippet = " ".join(first_two_words) + "..."
-            if first_word_line not in rasul_by_line:
-                rasul_by_line[first_word_line] = {
-                    "ayah": ayah_num,
-                    "snippet": snippet,
-                }
+            rasul_by_line.setdefault(first_word_line, []).append({
+                "ayah": ayah_num,
+                "snippet": snippet,
+            })
 
         verses_audio.append({
             "ayah": ayah_num,
@@ -361,6 +360,7 @@ def build_single_page(page_num, chapters_map):
                 "isHeader": True,
                 "isBismillah": False,
                 "rasulAyat": None,
+                "rasulAyatList": [],
             })
         elif lnum in bismillah_lines:
             lines_out.append({
@@ -369,14 +369,17 @@ def build_single_page(page_num, chapters_map):
                 "isHeader": False,
                 "isBismillah": True,
                 "rasulAyat": None,
+                "rasulAyatList": [],
             })
         else:
+            line_markers = rasul_by_line.get(lnum, [])
             lines_out.append({
                 "lineNumber": lnum,
                 "text": " ".join(line_words[lnum]),
                 "isHeader": False,
                 "isBismillah": False,
-                "rasulAyat": rasul_by_line.get(lnum),
+                "rasulAyat": line_markers[0] if line_markers else None,
+                "rasulAyatList": line_markers,
             })
 
     arabic_names = []

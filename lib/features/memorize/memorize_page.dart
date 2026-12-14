@@ -9,12 +9,14 @@ import 'widgets/mushaf_15_line_sheet.dart';
 class MemorizePage extends StatefulWidget {
   final int currentPage;
   final bool fullScreen;
+  final VoidCallback? onExitFullScreen;
   final ValueChanged<int> onPageChanged;
 
   const MemorizePage({
     super.key,
     required this.currentPage,
     required this.fullScreen,
+    this.onExitFullScreen,
     required this.onPageChanged,
   });
 
@@ -77,7 +79,8 @@ class _MemorizePageState extends State<MemorizePage> {
         InteractiveMushafPager(
           currentPage: widget.currentPage,
           onPageChanged: widget.onPageChanged,
-          showZoomControls: !widget.fullScreen,
+          fullScreen: widget.fullScreen,
+          onExitFullScreen: widget.onExitFullScreen,
           pagePadding: widget.fullScreen
               ? const EdgeInsets.fromLTRB(6, 10, 6, 10)
               : const EdgeInsets.fromLTRB(12, 68, 12, 92),
@@ -85,6 +88,7 @@ class _MemorizePageState extends State<MemorizePage> {
             return Mushaf15LineSheet(
               page: pageData,
               fullScreen: widget.fullScreen,
+              onExitFullScreen: widget.onExitFullScreen,
               highlightedLine: _highlightedLine,
               onLineTap: (lineNum) {
                 HapticHelper.lightTap();
@@ -97,7 +101,7 @@ class _MemorizePageState extends State<MemorizePage> {
           },
         ),
 
-        // Tombol Tandai Hafal cepat di pojok kanan bawah di atas nav
+        // Tombol Tandai Hafal cepat di pojok kanan bawah di atas nav (sembunyi saat Full Screen)
         if (!widget.fullScreen)
           Positioned(
             right: 18,
