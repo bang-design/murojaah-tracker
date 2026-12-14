@@ -172,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(fontSize: 11.5, color: secondaryText),
                       ),
                       value: _showSifrMarks,
-                      activeColor: AppColors.accentSage,
+                      activeThumbColor: AppColors.accentSage,
                       onChanged: (val) {
                         HapticHelper.lightTap();
                         setState(() => _showSifrMarks = val);

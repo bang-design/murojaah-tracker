@@ -78,7 +78,11 @@ class RasulAyatRail extends StatelessWidget {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    marker.snippet,
+                                    QuranTextSanitizer.format(
+                                      marker.snippet,
+                                      showSifrMarks: SettingsRepository
+                                          .instance.current.showSifrMarks,
+                                    ),
                                     textDirection: TextDirection.rtl,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTypography.quranStyle(

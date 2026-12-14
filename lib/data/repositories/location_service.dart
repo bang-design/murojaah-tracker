@@ -119,7 +119,7 @@ class LocationService {
         resolvedAddress: formattedAddress,
       );
     } catch (e) {
-      return LocationUpdateResult(
+      return const LocationUpdateResult(
         success: false,
         message: 'Gagal memperbarui lokasi online. Pastikan GPS & internet aktif.',
       );
