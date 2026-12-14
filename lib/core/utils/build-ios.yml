@@ -1,0 +1,83 @@
+name: Build iOS (App Store / TestFlight Ready)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: 1. Ambil kode dari repositori
+        uses: actions/checkout@v4
+
+      - name: 2. Rapikan struktur folder & bersihkan file sisa versi lama
+        run: |
+          SUBDIR=$(find . -maxdepth 2 -mindepth 2 -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
+          if [ -n "$SUBDIR" ] && [ "$SUBDIR" != "." ]; then
+            cp -rf "$SUBDIR"/. .
+            rm -rf "$SUBDIR"
+          fi
+          rm -f lib/features/ai_coach/ai_coach_bottom_sheet.dart \
+                lib/features/dashboard/widgets/floating_glass_nav.dart \
+                lib/features/dashboard/widgets/top_utility_bar.dart \
+                lib/features/stats/stats_bottom_sheet.dart
+
+      - name: 3. Siapkan Flutter SDK Stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: 4. Bangun 604 Halaman Mushaf Madinah + Font
+        run: |
+          if [ -f "scripts/build_madani_mushaf.py" ]; then
+            python3 scripts/build_madani_mushaf.py
+          fi
+
+      - name: 5. Generate folder native iOS & Android + Terapkan Ikon Aplikasi
+        run: |
+          if [ ! -d "ios" ] || [ ! -d "android" ]; then
+            flutter create --org com.murojaah.tracker --project-name murojaah_tracker --platforms=android,ios .
+          fi
+          if [ -f "scripts/apply_app_icons.py" ]; then
+            python3 scripts/apply_app_icons.py
+          fi
+
+      - name: 6. Tambahkan Background Audio & Izin Lokasi di Info.plist iOS
+        run: |
+          python3 - << 'EOF'
+          path = "ios/Runner/Info.plist"
+          with open(path, "r") as f:
+              content = f.read()
+          additions = (
+              "\t<key>UIBackgroundModes</key>\n"
+              "\t<array>\n"
+              "\t\t<string>audio</string>\n"
+              "\t</array>\n"
+              "\t<key>NSLocationWhenInUseUsageDescription</key>\n"
+              "\t<string>Digunakan untuk mendeteksi alamat saat ini dan menghitung jadwal waktu sholat secara akurat.</string>\n"
+          )
+          if "NSLocationWhenInUseUsageDescription" not in content:
+              content = content.replace("</dict>\n</plist>", additions + "</dict>\n</plist>")
+              with open(path, "w") as f:
+                  f.write(content)
+          EOF
+
+      - name: 7. Unduh dependensi & build iOS tanpa codesign
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+
+      - name: 8. Kemas Runner.app menjadi file IPA siap distribusi
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa && zip -r murojaah-tracker-v2-ios-unsigned.ipa Payload
+
+      - name: 9. Simpan Artefak iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: murojaah-tracker-v2-ios-ipa
+          path: build/ios/ipa/murojaah-tracker-v2-ios-unsigned.ipa
+          retention-days: 14
