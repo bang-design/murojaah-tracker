@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:murojaah_tracker/core/constants/app_constants.dart';
@@ -59,8 +61,9 @@ void main() {
 
     final semantics = tester.ensureSemantics();
     final navNode = tester.getSemantics(find.bySemanticsLabel("Muroja'ah"));
-    expect(navNode.hasFlag(SemanticsFlag.isButton), isTrue);
-    expect(navNode.hasFlag(SemanticsFlag.isSelected), isTrue);
+    final navFlags = navNode.getSemanticsData().flagsCollection;
+    expect(navFlags.isButton, isTrue);
+    expect(navFlags.isSelected, Tristate.isTrue);
     semantics.dispose();
 
     await tester.tap(find.text("Muroja'ah"));
