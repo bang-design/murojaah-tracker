@@ -31,6 +31,7 @@ class Mushaf15LineSheet extends StatelessWidget {
   final VoidCallback? onExitFullScreen;
   final bool compactMode;
   final bool connectSpine;
+  final bool showRasulAyat;
 
   const Mushaf15LineSheet({
     super.key,
@@ -41,6 +42,7 @@ class Mushaf15LineSheet extends StatelessWidget {
     this.onExitFullScreen,
     this.compactMode = false,
     this.connectSpine = true,
+    this.showRasulAyat = true,
   });
 
   static bool _isStandaloneMarkToken(String token) {
@@ -912,7 +914,7 @@ class Mushaf15LineSheet extends StatelessWidget {
                                     line.text,
                                     showSifrMarks: showSifr,
                                   );
-                                  final markers = compactMode
+                                  final markers = compactMode || !showRasulAyat
                                       ? const <RasulAyatMarker>[]
                                       : line.rasulAyatList;
                                   final visibleMarkerCount =

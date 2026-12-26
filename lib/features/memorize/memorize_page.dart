@@ -89,6 +89,7 @@ class _MemorizePageState extends State<MemorizePage> {
               page: pageData,
               fullScreen: widget.fullScreen,
               onExitFullScreen: widget.onExitFullScreen,
+              showRasulAyat: false,
               highlightedLine: _highlightedLine,
               onLineTap: (lineNum) {
                 HapticHelper.lightTap();
