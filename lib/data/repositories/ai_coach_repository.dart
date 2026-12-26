@@ -161,6 +161,11 @@ class AiCoachRepository {
         if (geminiRes.message != null) {
           return geminiRes.message!;
         }
+        if (geminiRes.statusCode == 401) {
+          await SettingsRepository.instance.updateSettings(
+            SettingsRepository.instance.current.copyWith(aiApiKey: ''),
+          );
+        }
         onlineError = geminiRes.lastError;
       }
     }
@@ -449,6 +454,9 @@ class AiCoachRepository {
       );
       if (cachedAttempt.message != null) return cachedAttempt;
       _workingEndpointCache.remove(apiKey);
+      if (cachedAttempt.statusCode == 401 || cachedAttempt.statusCode == 403) {
+        return _geminiAuthenticationError(cachedAttempt.statusCode!);
+      }
     }
 
     // 2. Daftar prioritas utama: gemini-flash-latest dengan header X-goog-api-key
@@ -495,9 +503,8 @@ class AiCoachRepository {
         return attempt;
       }
       lastError = attempt.lastError;
-      // Jika API key benar-benar invalid (401/403), tidak perlu terus mencoba model lain di host sama
       if (attempt.statusCode == 401 || attempt.statusCode == 403) {
-        break;
+        return _geminiAuthenticationError(attempt.statusCode!);
       }
     }
 
@@ -519,10 +526,24 @@ class AiCoachRepository {
           return attempt;
         }
         lastError = attempt.lastError;
+        if (attempt.statusCode == 401 || attempt.statusCode == 403) {
+          return _geminiAuthenticationError(attempt.statusCode!);
+        }
       }
     }
 
     return _OnlineAttemptResult(lastError: lastError);
+  }
+
+  _OnlineAttemptResult _geminiAuthenticationError(int statusCode) {
+    final guidance = statusCode == 401
+        ? 'Key tidak valid atau sudah dicabut.'
+        : 'Periksa izin key dan project Google.';
+    return _OnlineAttemptResult(
+      lastError:
+          'API key Gemini ditolak (HTTP $statusCode). $guidance Buka Pengaturan > AI Coach, masukkan key aktif, lalu Tes Koneksi.',
+      statusCode: statusCode,
+    );
   }
 
   Future<_OnlineAttemptResult> _tryOpenAiOnline({

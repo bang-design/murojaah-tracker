@@ -166,15 +166,17 @@ class _StatsScreenState extends State<StatsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Grafik Progres & Kekuatan',
+                          Text(
+                            _chartMode == 0
+                                ? 'Aktivitas harian'
+                                : 'Skor hafalan per halaman',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
-                            'Ketuk titik',
+                            'Pilih data',
                             style: TextStyle(
                               fontSize: 11,
                               color: isDark
@@ -212,6 +214,7 @@ class _StatsScreenState extends State<StatsScreen> {
                           maxY: maxActivityY,
                           valueSuffix: ' hal',
                           lineColor: AppColors.accentSage,
+                          showBars: true,
                         )
                       else
                         MemoryLineChart(

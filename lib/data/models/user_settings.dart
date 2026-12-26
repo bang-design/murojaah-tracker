@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
 class UserSettings {
-  static const String defaultGeminiApiKey =
-      'AQ.Ab8RN6J7OfUvOARrGvn-FH1tAGR2MM5eoEtd98KaLbKI_4gnDg';
-
   final String userName;
   final String currentAddress;
   final double latitude;
@@ -30,7 +27,7 @@ class UserSettings {
     this.dailyMurojaahPagesTarget = 3,
     this.totalTargetPages = 604,
     this.lastOpenedPage = 1,
-    this.aiApiKey = defaultGeminiApiKey,
+    this.aiApiKey = '',
     this.showSifrMarks = false,
     this.cloudAccountEmail = '',
     this.cloudAccountName = '',

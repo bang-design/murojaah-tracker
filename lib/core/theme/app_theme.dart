@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color lightBackground = Color(0xFFF6F4ED);
-  static const Color lightSurface = Color(0xFFFFFEFA);
-  static const Color lightPaperBorder = Color(0xFFE2DED2);
-  static const Color lightTextPrimary = Color(0xFF1E2C24);
-  static const Color lightTextSecondary = Color(0xFF657168);
+  static const Color lightBackground = Color(0xFFF4F0E7);
+  static const Color lightSurface = Color(0xFFFFFCF5);
+  static const Color lightPaperBorder = Color(0xFFE2D9C8);
+  static const Color lightTextPrimary = Color(0xFF1D2B23);
+  static const Color lightTextSecondary = Color(0xFF687168);
 
-  static const Color darkBackground = Color(0xFF111A15);
-  static const Color darkSurface = Color(0xFF1A261F);
-  static const Color darkPaperBorder = Color(0xFF2C3B31);
-  static const Color darkTextPrimary = Color(0xFFF1F0E8);
-  static const Color darkTextSecondary = Color(0xFFB0B9AF);
+  static const Color darkBackground = Color(0xFF101813);
+  static const Color darkSurface = Color(0xFF1A251E);
+  static const Color darkPaperBorder = Color(0xFF334137);
+  static const Color darkTextPrimary = Color(0xFFF2EFE5);
+  static const Color darkTextSecondary = Color(0xFFB3B9AC);
 
-  static const Color accentSage = Color(0xFF2E6F5E);
-  static const Color accentSageLight = Color(0xFFE4EEE7);
-  static const Color accentGold = Color(0xFFAA7D39);
+  static const Color accentSage = Color(0xFF285A45);
+  static const Color accentSageLight = Color(0xFFE5EDE4);
+  static const Color accentGold = Color(0xFFAD8244);
 
   static const Color statusMutqin = Color(0xFF2E7D5B);
   static const Color statusReview = Color(0xFFC2852C);

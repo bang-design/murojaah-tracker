@@ -21,6 +21,7 @@ class MemoryLineChart extends StatefulWidget {
   final double maxY;
   final String valueSuffix;
   final Color lineColor;
+  final bool showBars;
 
   const MemoryLineChart({
     super.key,
@@ -28,6 +29,7 @@ class MemoryLineChart extends StatefulWidget {
     required this.maxY,
     this.valueSuffix = '',
     this.lineColor = AppColors.accentSage,
+    this.showBars = false,
   });
 
   @override
@@ -47,7 +49,8 @@ class _MemoryLineChartState extends State<MemoryLineChart> {
   @override
   void didUpdateWidget(covariant MemoryLineChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.points.length != widget.points.length) {
+    if (oldWidget.points.length != widget.points.length ||
+        oldWidget.showBars != widget.showBars) {
       _selectedIndex =
           widget.points.isNotEmpty ? widget.points.length - 1 : 0;
     }
@@ -90,13 +93,8 @@ class _MemoryLineChartState extends State<MemoryLineChart> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: (activePoint.pointColor ?? widget.lineColor)
-                .withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -115,7 +113,7 @@ class _MemoryLineChartState extends State<MemoryLineChart> {
               Text(
                 '${activePoint.value.round()}${widget.valueSuffix}',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: activePoint.pointColor ?? widget.lineColor,
                 ),
@@ -123,7 +121,8 @@ class _MemoryLineChartState extends State<MemoryLineChart> {
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const Divider(height: 1),
+        const SizedBox(height: 8),
         LayoutBuilder(
           builder: (context, constraints) {
             return GestureDetector(
@@ -138,6 +137,7 @@ class _MemoryLineChartState extends State<MemoryLineChart> {
                     maxY: widget.maxY <= 0 ? 10 : widget.maxY,
                     selectedIndex: safeIdx,
                     lineColor: widget.lineColor,
+                    showBars: widget.showBars,
                     isDark: isDark,
                   ),
                 ),
@@ -155,6 +155,7 @@ class _PointLineChartPainter extends CustomPainter {
   final double maxY;
   final int selectedIndex;
   final Color lineColor;
+  final bool showBars;
   final bool isDark;
 
   _PointLineChartPainter({
@@ -162,6 +163,7 @@ class _PointLineChartPainter extends CustomPainter {
     required this.maxY,
     required this.selectedIndex,
     required this.lineColor,
+    required this.showBars,
     required this.isDark,
   });
 
@@ -214,26 +216,26 @@ class _PointLineChartPainter extends CustomPainter {
       offsets.add(Offset(x, y));
     }
 
-    if (offsets.length >= 2) {
-      final areaPath = Path()..moveTo(offsets.first.dx, topPad + chartHeight);
-      for (final pt in offsets) {
-        areaPath.lineTo(pt.dx, pt.dy);
+    if (showBars) {
+      final slotWidth = chartWidth / points.length;
+      final barWidth = slotWidth * 0.58;
+      final baseline = topPad + chartHeight;
+      for (int i = 0; i < offsets.length; i++) {
+        final point = offsets[i];
+        final color = i == selectedIndex
+            ? lineColor
+            : lineColor.withValues(alpha: 0.55);
+        canvas.drawRect(
+          Rect.fromLTRB(
+            point.dx - barWidth / 2,
+            point.dy,
+            point.dx + barWidth / 2,
+            baseline,
+          ),
+          Paint()..color = color,
+        );
       }
-      areaPath
-        ..lineTo(offsets.last.dx, topPad + chartHeight)
-        ..close();
-
-      final areaPaint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            lineColor.withValues(alpha: 0.25),
-            lineColor.withValues(alpha: 0.01),
-          ],
-        ).createShader(Rect.fromLTWH(leftPad, topPad, chartWidth, chartHeight));
-      canvas.drawPath(areaPath, areaPaint);
-
+    } else if (offsets.length >= 2) {
       final linePath = Path()..moveTo(offsets.first.dx, offsets.first.dy);
       for (int i = 1; i < offsets.length; i++) {
         linePath.lineTo(offsets[i].dx, offsets[i].dy);
@@ -241,10 +243,10 @@ class _PointLineChartPainter extends CustomPainter {
 
       final strokePaint = Paint()
         ..color = lineColor
-        ..strokeWidth = 2.6
+        ..strokeWidth = 2
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
+        ..strokeCap = StrokeCap.butt
+        ..strokeJoin = StrokeJoin.miter;
       canvas.drawPath(linePath, strokePaint);
     }
 
@@ -256,17 +258,15 @@ class _PointLineChartPainter extends CustomPainter {
       final ptColor = item.pointColor ?? lineColor;
       final isSelected = i == selectedIndex;
 
-      if (isSelected) {
-        final haloPaint = Paint()..color = ptColor.withValues(alpha: 0.24);
-        canvas.drawCircle(pt, 9.5, haloPaint);
+      if (!showBars) {
+        final borderPaint = Paint()
+          ..color = isDark ? AppColors.darkSurface : Colors.white;
+        final dotRadius = isSelected ? 4.5 : 2.8;
+        canvas.drawCircle(pt, dotRadius + 1.5, borderPaint);
+
+        final dotPaint = Paint()..color = ptColor;
+        canvas.drawCircle(pt, dotRadius, dotPaint);
       }
-
-      final borderPaint = Paint()
-        ..color = isDark ? AppColors.darkSurface : Colors.white;
-      canvas.drawCircle(pt, isSelected ? 5.8 : 4.4, borderPaint);
-
-      final dotPaint = Paint()..color = ptColor;
-      canvas.drawCircle(pt, isSelected ? 4.2 : 3.0, dotPaint);
 
       if (i % labelStep == 0 || i == offsets.length - 1 || isSelected) {
         final tp = TextPainter(
@@ -295,6 +295,9 @@ class _PointLineChartPainter extends CustomPainter {
   bool shouldRepaint(covariant _PointLineChartPainter oldDelegate) {
     return oldDelegate.selectedIndex != selectedIndex ||
         oldDelegate.points != points ||
-        oldDelegate.isDark != isDark;
+        oldDelegate.isDark != isDark ||
+        oldDelegate.showBars != showBars ||
+        oldDelegate.maxY != maxY ||
+        oldDelegate.lineColor != lineColor;
   }
 }

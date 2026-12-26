@@ -48,7 +48,7 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
     return Padding(
       padding: widget.fullScreen
           ? const EdgeInsets.fromLTRB(0, 10, 0, 10)
-          : const EdgeInsets.fromLTRB(0, 68, 0, 92),
+          : const EdgeInsets.fromLTRB(0, 68, 0, 16),
       child: Column(
         children: [
           if (!widget.fullScreen) ...[

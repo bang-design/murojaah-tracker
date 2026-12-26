@@ -173,7 +173,7 @@ class _AudioMurojaahPageState extends State<AudioMurojaahPage> {
         }
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 72, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 72, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

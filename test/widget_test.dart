@@ -3,9 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:murojaah_tracker/core/constants/app_constants.dart';
 import 'package:murojaah_tracker/core/theme/app_theme.dart';
 import 'package:murojaah_tracker/core/utils/prayer_time_calculator.dart';
+import 'package:murojaah_tracker/data/models/user_settings.dart';
 import 'package:murojaah_tracker/features/dashboard/dashboard_screen.dart';
 
 void main() {
+  test('Gemini API key is opt-in and not bundled', () {
+    expect(const UserSettings().aiApiKey, isEmpty);
+  });
+
   test('Mushaf constants & coordinate prayer calculator sanity check', () {
     expect(AppConstants.totalMushafPages, 604);
     expect(AppConstants.juzForPage(1), 1);
@@ -49,7 +54,8 @@ void main() {
     expect(find.text('Hafalan'), findsOneWidget);
     expect(find.text('Audio'), findsOneWidget);
     expect(find.text("Muroja'ah"), findsOneWidget);
-    expect(tester.getSize(find.byType(NavigationBar)).width, 320);
+    expect(tester.getSize(find.byType(DashboardNavigationBar)).width, 320);
+    expect(tester.getSize(find.byType(NavigationBar)).width, lessThan(320));
 
     await tester.tap(find.text('Audio'));
     expect(selectedIndex, 2);

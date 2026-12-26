@@ -719,7 +719,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Mendukung Google AI Studio Key baru (AIza...) dengan Gemini 3.5 Flash Lite + auto-detect model aktif, Vertex AI (AQ...), dan OpenAI (sk-...).',
+                      'API key tidak disertakan sebagai default. Masukkan key aktif Google AI Studio, Vertex AI, atau OpenAI. Jika ditolak, ganti key lalu tes koneksi; kosongkan key untuk mode lokal.',
                       style: TextStyle(fontSize: 12, color: secondaryText),
                     ),
                     const SizedBox(height: 10),

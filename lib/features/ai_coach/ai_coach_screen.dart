@@ -19,7 +19,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   final ScrollController _scrollController = ScrollController();
   final List<ChatMessage> _messages = [];
   bool _sending = false;
-  String _activeBadge = 'Gemini AI';
+  String _activeBadge = 'Offline Lokal';
 
   @override
   void initState() {
@@ -32,19 +32,20 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     final key = settings.aiApiKey.trim();
     _activeBadge = key.isEmpty
         ? 'Offline Lokal'
-        : (key.startsWith('AQ.') ? 'Vertex Gemini' : 'Gemini Online');
+        : 'Belum diuji';
 
     _messages
       ..clear()
       ..add(
         ChatMessage(
           text:
-              'Assalamu\'alaikum **${settings.userName}**! Saya **AI Gemini Coach**.\n\n'
-              'Kamu bebas menanyakan **apa saja** di sini—mulai dari pertanyaan umum, sains, tafsir, tajwid, curhat, hingga analisis jadwal murojaah & titik rawan hafalanmu.',
+              'Assalamu\'alaikum **${settings.userName}**! Saya **Asisten Murojaah**.\n\n'
+              'Saya bisa membantu meninjau progres, memilih halaman untuk diulang, dan menyusun jadwal latihan. '
+              '${key.isEmpty ? "Untuk pertanyaan umum dengan Gemini, tambahkan API key aktif di Pengaturan." : "Koneksi Gemini baru dipastikan setelah key berhasil diuji."}',
           isUser: false,
           timestamp: DateTime.now(),
           sourceLabel: _activeBadge,
-          isOnline: key.isNotEmpty,
+          isOnline: false,
         ),
       );
   }
@@ -135,7 +136,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Coach Gemini'),
+        title: const Text('AI Coach'),
         actions: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -291,7 +292,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Gemini sedang mengetik jawaban...',
+                    'Menyusun jawaban...',
                     style: TextStyle(
                       fontSize: 12,
                       color: secondaryText,
@@ -311,7 +312,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                       controller: _controller,
                       textInputAction: TextInputAction.send,
                       decoration: InputDecoration(
-                        hintText: 'Tanya apa saja ke AI Gemini...',
+                        hintText: 'Tulis pertanyaan atau minta jadwal...',
                         filled: true,
                         fillColor: surface,
                         contentPadding: const EdgeInsets.symmetric(

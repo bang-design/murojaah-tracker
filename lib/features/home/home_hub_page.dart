@@ -799,7 +799,7 @@ class _HomeHubPageState extends State<HomeHubPage> {
                       _SupportMenuTile(
                         icon: Icons.auto_awesome_rounded,
                         title: 'AI Coach',
-                        subtitle: 'Gemini Online & lokal',
+                        subtitle: 'Progres dan jadwal murojaah',
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(

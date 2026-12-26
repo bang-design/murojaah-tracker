@@ -83,7 +83,7 @@ class _MemorizePageState extends State<MemorizePage> {
           onExitFullScreen: widget.onExitFullScreen,
           pagePadding: widget.fullScreen
               ? const EdgeInsets.fromLTRB(6, 10, 6, 10)
-              : const EdgeInsets.fromLTRB(12, 68, 12, 92),
+              : const EdgeInsets.fromLTRB(12, 68, 12, 64),
           pageBuilder: (context, pageData) {
             return Mushaf15LineSheet(
               page: pageData,
@@ -105,7 +105,7 @@ class _MemorizePageState extends State<MemorizePage> {
         if (!widget.fullScreen)
           Positioned(
             right: 18,
-            bottom: 96,
+            bottom: 12,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: _isCurrentMemorized

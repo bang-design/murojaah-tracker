@@ -29,14 +29,7 @@ class SettingsRepository {
     };
 
     final savedKey = _prefs?.getString('ai_api_key');
-    const legacyKey = 'AQ.Ab8RN6Jn16Szjy5es_vb7S2fYA-x4WkWEDuBNfDbj0VmBlX0Cg';
-    final resolvedApiKey =
-        (savedKey == null || savedKey.isEmpty || savedKey == legacyKey)
-            ? UserSettings.defaultGeminiApiKey
-            : savedKey;
-    if (savedKey == legacyKey) {
-      await _prefs?.setString('ai_api_key', UserSettings.defaultGeminiApiKey);
-    }
+    final resolvedApiKey = savedKey ?? '';
 
     final loaded = UserSettings(
       userName: _prefs?.getString('user_name') ?? 'Penghafal Al-Qur\'an',

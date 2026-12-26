@@ -21,16 +21,19 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0; // Default: Beranda Hub
   late int _currentPage;
+  late final PageController _tabController;
   bool _fullScreen = false;
 
   @override
   void initState() {
     super.initState();
     _currentPage = SettingsRepository.instance.current.lastOpenedPage;
+    _tabController = PageController();
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     if (_fullScreen) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
@@ -54,6 +57,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _currentPage = clamped;
     });
     SettingsRepository.instance.setLastOpenedPage(clamped);
+  }
+
+  void _selectTab(int index) {
+    if (index == _selectedIndex) return;
+    _setFullScreen(false);
+    setState(() => _selectedIndex = index);
+    _tabController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeInOutCubic,
+    );
   }
 
   void _openJumpToPageDialog() {
@@ -109,8 +123,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onOpenTabWithPage: (idx, page) {
           HapticHelper.lightTap();
           _updatePage(page);
-          _setFullScreen(false);
-          setState(() => _selectedIndex = idx);
+          _selectTab(idx);
         },
       ),
       MemorizePage(
@@ -143,8 +156,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 selectedIndex: _selectedIndex,
                 onDestinationSelected: (index) {
                   HapticHelper.lightTap();
-                  _setFullScreen(false);
-                  setState(() => _selectedIndex = index);
+                  _selectTab(index);
                 },
               ),
             ),
@@ -153,9 +165,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         bottom: false,
         child: Stack(
           children: [
-            IndexedStack(
-              index: _selectedIndex,
-              children: pages,
+            PageView(
+              controller: _tabController,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (final page in pages) _KeepAlivePage(child: page),
+              ],
             ),
 
             // Top Floating Header hanya muncul di tab Mushaf (Hafalan, Audio, Muroja'ah) saat tidak Full Screen
@@ -255,7 +270,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   onSelectPageForReview: (pageNum) {
                                     Navigator.of(context).pop();
                                     _updatePage(pageNum);
-                                    setState(() => _selectedIndex = 3);
+                                    _selectTab(3);
                                   },
                                 ),
                               ),
@@ -277,6 +292,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
+class _KeepAlivePage extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAlivePage({required this.child});
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin<_KeepAlivePage> {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 class DashboardNavigationBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
@@ -289,32 +325,57 @@ class DashboardNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NavigationBar(
-      selectedIndex: selectedIndex,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      onDestinationSelected: onDestinationSelected,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home_rounded),
-          label: 'Beranda',
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder,
         ),
-        NavigationDestination(
-          icon: Icon(Icons.auto_stories_outlined),
-          selectedIcon: Icon(Icons.auto_stories_rounded),
-          label: 'Hafalan',
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.07),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: NavigationBar(
+          height: 70,
+          backgroundColor: Colors.transparent,
+          selectedIndex: selectedIndex,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          onDestinationSelected: onDestinationSelected,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Beranda',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.auto_stories_outlined),
+              selectedIcon: Icon(Icons.auto_stories_rounded),
+              label: 'Hafalan',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.headphones_outlined),
+              selectedIcon: Icon(Icons.headphones_rounded),
+              label: 'Audio',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.blur_on_rounded),
+              selectedIcon: Icon(Icons.blur_on_rounded),
+              label: "Muroja'ah",
+            ),
+          ],
         ),
-        NavigationDestination(
-          icon: Icon(Icons.headphones_outlined),
-          selectedIcon: Icon(Icons.headphones_rounded),
-          label: 'Audio',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.blur_on_rounded),
-          selectedIcon: Icon(Icons.blur_on_rounded),
-          label: "Muroja'ah",
-        ),
-      ],
+      ),
     );
   }
 }
