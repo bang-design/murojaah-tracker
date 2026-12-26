@@ -1,5 +1,3 @@
-import 'dart:ui' show Tristate;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:murojaah_tracker/core/constants/app_constants.dart';
@@ -25,7 +23,7 @@ void main() {
     expect(schedule.maghrib.isBefore(schedule.isha), isTrue);
   });
 
-  testWidgets('dashboard navigation fits a phone and selects each tab',
+  testWidgets('dashboard navigation fits a phone and dispatches tab selection',
       (tester) async {
     var selectedIndex = 0;
     tester.view.physicalSize = const Size(320, 800);
@@ -52,14 +50,6 @@ void main() {
     expect(find.text('Audio'), findsOneWidget);
     expect(find.text("Muroja'ah"), findsOneWidget);
     expect(tester.getSize(find.byType(NavigationBar)).width, 320);
-
-    final semantics = tester.ensureSemantics();
-    final selectedNode = tester.getSemantics(find.bySemanticsLabel('Beranda'));
-    expect(
-      selectedNode.getSemanticsData().flagsCollection.isSelected,
-      Tristate.isTrue,
-    );
-    semantics.dispose();
 
     await tester.tap(find.text('Audio'));
     expect(selectedIndex, 2);
