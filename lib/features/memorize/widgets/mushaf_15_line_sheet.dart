@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/quran_text_sanitizer.dart';
 import '../../../data/models/mushaf_page.dart';
+import '../../../data/repositories/mushaf_repository.dart';
 import '../../../data/repositories/settings_repository.dart';
 
 enum _LineLayoutMode { scaleDown, centered, justified }
