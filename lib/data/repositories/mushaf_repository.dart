@@ -15,6 +15,7 @@ class MushafRepository {
   static final MushafRepository instance = MushafRepository._();
 
   static const int _maxRamPages = 40;
+  static const int _indonesianTranslationId = 33;
   final LinkedHashMap<int, MushafPage> _ramCache = LinkedHashMap();
   final Set<int> _prewarmingPages = <int>{};
   final Map<int, Map<String, String>> _chaptersCache = {};
@@ -179,6 +180,28 @@ class MushafRepository {
     return buf.toString();
   }
 
+  String _translationForVerse(Map<String, dynamic> verse) {
+    final translations = verse['translations'] as List<dynamic>? ?? const [];
+    for (final item in translations) {
+      if (item is! Map<String, dynamic> ||
+          item['resource_id'] != _indonesianTranslationId) {
+        continue;
+      }
+      return ((item['text'] as String?) ?? '')
+          .replaceAll(
+            RegExp(r'<sup\b[^>]*>.*?</sup>', caseSensitive: false),
+            '',
+          )
+          .replaceAll(RegExp(r'<[^>]*>'), '')
+          .replaceAll('&nbsp;', ' ')
+          .replaceAll('&amp;', '&')
+          .replaceAll('&quot;', '"')
+          .replaceAll('&#39;', "'")
+          .trim();
+    }
+    return '';
+  }
+
   Future<MushafPage?> _tryLoadFromBundledAsset(int pageNumber) async {
     try {
       if (_bundledFallbackMap == null) {
@@ -206,14 +229,18 @@ class MushafRepository {
 
   /// Mengunduh 1 halaman dari server Quran.com lalu menyimpannya permanen ke cache SQLite lokal.
   /// Jika sedang tidak ada internet namun aset bundel tersedia di APK, otomatis mengambil dari bundel.
-  Future<MushafPage> downloadPage(int pageNumber) async {
+  Future<MushafPage> downloadPage(
+    int pageNumber, {
+    bool requireTranslation = false,
+  }) async {
     MushafPage? downloaded;
 
     try {
       await _ensureChaptersLoaded();
       final uri = Uri.parse(
         'https://api.quran.com/api/v4/verses/by_page/$pageNumber'
-        '?words=true&word_fields=text_qpc_hafs,text_uthmani,line_number&per_page=50',
+        '?words=true&word_fields=text_qpc_hafs,text_uthmani,line_number'
+        '&translations=$_indonesianTranslationId&per_page=50',
       );
       final res = await http.get(uri).timeout(const Duration(seconds: 20));
       if (res.statusCode == 200) {
@@ -226,11 +253,19 @@ class MushafRepository {
       downloaded = null;
     }
 
-    downloaded ??= await _tryLoadFromBundledAsset(pageNumber);
+    if (downloaded == null && !requireTranslation) {
+      downloaded = await _tryLoadFromBundledAsset(pageNumber);
+    }
     if (downloaded == null) {
       throw Exception(
         'Gagal mengunduh Halaman $pageNumber. Pastikan koneksi internet aktif.',
       );
+    }
+    if (requireTranslation &&
+        !downloaded.verses.any(
+          (verse) => verse.translation.trim().isNotEmpty,
+        )) {
+      throw StateError('Terjemah tidak tersedia dari server.');
     }
 
     await LocalDatabase.instance.saveCachedPagePayload(
@@ -326,6 +361,7 @@ class MushafRepository {
           ayah: ayahNum,
           surah: surahNum,
           arabic: ayahParts.join(' '),
+          translation: _translationForVerse(v),
           audioUrl: 'https://everyayah.com/data/Alafasy_128kbps/$sPad$aPad.mp3',
         ),
       );

@@ -3,12 +3,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:murojaah_tracker/core/constants/app_constants.dart';
 import 'package:murojaah_tracker/core/theme/app_theme.dart';
 import 'package:murojaah_tracker/core/utils/prayer_time_calculator.dart';
+import 'package:murojaah_tracker/data/models/mushaf_page.dart';
 import 'package:murojaah_tracker/data/models/user_settings.dart';
 import 'package:murojaah_tracker/features/dashboard/dashboard_screen.dart';
 
 void main() {
   test('Gemini API key is opt-in and not bundled', () {
     expect(const UserSettings().aiApiKey, isEmpty);
+  });
+
+  test('Mushaf verse translation supports old cache payloads', () {
+    const verse = MushafVerseAudio(
+      ayah: 1,
+      surah: 1,
+      arabic: 'بِسْمِ اللَّهِ',
+      translation: 'Dengan nama Allah.',
+      audioUrl: '',
+    );
+    expect(
+      MushafVerseAudio.fromJson(verse.toJson()).translation,
+      'Dengan nama Allah.',
+    );
+
+    final oldPayload = Map<String, dynamic>.from(verse.toJson())
+      ..remove('translation');
+    expect(
+      MushafVerseAudio.fromJson(oldPayload).translation,
+      isEmpty,
+    );
   });
 
   test('Mushaf constants & coordinate prayer calculator sanity check', () {

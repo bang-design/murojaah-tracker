@@ -264,8 +264,20 @@ class _HomeHubPageState extends State<HomeHubPage> {
         final todayNewProgress =
             (_todayNewCount / newPagesTarget).clamp(0.0, 1.0);
 
-        return ColoredBox(
-          color: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+            image: DecorationImage(
+              image: const AssetImage('assets/images/home_bg_mihrab.png'),
+              fit: BoxFit.cover,
+              colorFilter: ColorFilter.mode(
+                isDark
+                    ? AppColors.darkBackground.withValues(alpha: 0.78)
+                    : AppColors.lightBackground.withValues(alpha: 0.24),
+                BlendMode.srcOver,
+              ),
+            ),
+          ),
           child: RefreshIndicator(
             onRefresh: _refreshStats,
             child: Align(
@@ -282,19 +294,21 @@ class _HomeHubPageState extends State<HomeHubPage> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(22),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Image.asset(
-                            'assets/images/home_bg_mihrab.png',
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                          ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF12392D),
+                            Color(0xFF285A45),
+                          ],
                         ),
-                        const Positioned.fill(
-                          child: ColoredBox(color: Color(0xB30F3429)),
+                        border: Border.all(
+                          color: AppColors.accentGold.withValues(alpha: 0.58),
                         ),
-                        Padding(
+                      ),
+                      child: Padding(
                           padding: const EdgeInsets.all(18),
                           child: Row(
                             children: [
@@ -362,13 +376,13 @@ class _HomeHubPageState extends State<HomeHubPage> {
                                                 ),
                                               ],
                                             ),
-                                          ],
+                                            ],
                                         ),
                                       ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
                               const SizedBox(width: 8),
                               IconButton(
                                 onPressed: () async {
@@ -389,10 +403,8 @@ class _HomeHubPageState extends State<HomeHubPage> {
                             ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-
                   const SizedBox(height: 14),
 
                   // 2. Kartu Jam (HH:mm tanpa detik) + Hitung Mundur Sholat (-HH:mm:ss) terisolasi

@@ -16,6 +16,10 @@ class AppColors {
   static const Color accentSage = Color(0xFF285A45);
   static const Color accentSageLight = Color(0xFFE5EDE4);
   static const Color accentGold = Color(0xFFAD8244);
+  static const Color lightMushafRow = Color(0xFFFFFCF5);
+  static const Color lightMushafRowAlternate = Color(0xFFF3EDDF);
+  static const Color darkMushafRow = Color(0xFF1A251E);
+  static const Color darkMushafRowAlternate = Color(0xFF222F26);
 
   static const Color statusMutqin = Color(0xFF2E7D5B);
   static const Color statusReview = Color(0xFFC2852C);

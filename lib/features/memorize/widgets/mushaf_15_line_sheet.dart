@@ -340,6 +340,297 @@ class Mushaf15LineSheet extends StatelessWidget {
           );
   }
 
+  void _showTranslations(BuildContext context) {
+    final translationPage =
+          MushafRepository.instance.getCachedPageSync(page.pageNumber) ?? page;
+    final translatedVerses = translationPage.verses
+          .where((verse) => verse.translation.trim().isNotEmpty)
+          .toList(growable: false);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final border =
+          isDark ? AppColors.darkPaperBorder : AppColors.lightPaperBorder;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => DraggableScrollableSheet(
+          initialChildSize: 0.78,
+          minChildSize: 0.5,
+          maxChildSize: 0.94,
+          expand: false,
+          builder: (context, scrollController) => Container(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+              border: Border.all(color: border),
+            ),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: border,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Terjemah Kemenag RI',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${translationPage.surahNameLatin} • Halaman ${page.pageNumber}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.lightTextSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tutup terjemah',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: border),
+                Expanded(
+                  child: translatedVerses.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  translationPage.verses.isEmpty
+                                      ? 'Unduh halaman ini terlebih dahulu untuk memuat terjemah.'
+                                      : 'Terjemah belum tersedia di cache halaman ini. Muat ulang halaman saat tersambung ke internet.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: isDark
+                                        ? AppColors.darkTextSecondary
+                                        : AppColors.lightTextSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: () async {
+                                    final messenger =
+                                        ScaffoldMessenger.of(context);
+                                    Navigator.of(context).pop();
+                                    messenger
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Memuat terjemah halaman...',
+                                          ),
+                                        ),
+                                      );
+                                    try {
+                                      await MushafRepository.instance
+                                          .downloadPage(
+                                        page.pageNumber,
+                                        requireTranslation: true,
+                                      );
+                                      messenger
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Terjemah siap. Buka kembali panel terjemah.',
+                                            ),
+                                          ),
+                                        );
+                                    } catch (error) {
+                                      messenger
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Gagal memuat terjemah: $error',
+                                            ),
+                                          ),
+                                        );
+                                    }
+                                  },
+                                  icon: const Icon(Icons.download_rounded),
+                                  label: const Text('Muat terjemah'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          controller: scrollController,
+                          padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+                          itemCount: translatedVerses.length,
+                          separatorBuilder: (_, __) => Divider(
+                            height: 20,
+                            color: border.withValues(alpha: 0.7),
+                          ),
+                          itemBuilder: (context, index) {
+                            final verse = translatedVerses[index];
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 36,
+                                    minHeight: 32,
+                                  ),
+                                  alignment: Alignment.center,
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 5),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accentGold
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: AppColors.accentGold
+                                          .withValues(alpha: 0.45),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${verse.surah}:${verse.ayah}',
+                                    style: const TextStyle(
+                                      color: AppColors.accentSage,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        verse.arabic,
+                                        textDirection: TextDirection.rtl,
+                                        textAlign: TextAlign.right,
+                                        style: AppTypography.quranStyle(
+                                          fontSize: 17,
+                                          color: isDark
+                                              ? AppColors.darkTextPrimary
+                                              : AppColors.lightTextPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        verse.translation,
+                                        textDirection: TextDirection.ltr,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          height: 1.55,
+                                          color: isDark
+                                              ? AppColors.darkTextPrimary
+                                              : AppColors.lightTextPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+      ),
+    );
+  }
+
+  Widget _buildRasulMarkerRail(List<RasulAyatMarker> markers) {
+    final visibleMarkers = markers.take(3);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final marker in visibleMarkers)
+          Tooltip(
+            message: "Ra'sul Ayat ${marker.ayah}",
+            child: Container(
+              width: 16,
+              height: 16,
+              margin: const EdgeInsets.only(right: 2),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.accentGold.withValues(alpha: 0.12),
+                border: Border.all(
+                  color: AppColors.accentGold.withValues(alpha: 0.64),
+                  width: 0.8,
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${marker.ayah}',
+                  style: const TextStyle(
+                    fontSize: 7,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.accentSage,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (markers.length > 3)
+          Container(
+            width: 16,
+            height: 16,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.accentGold.withValues(alpha: 0.12),
+              border: Border.all(
+                color: AppColors.accentGold.withValues(alpha: 0.64),
+                width: 0.8,
+              ),
+            ),
+            child: Text(
+              '+${markers.length - 3}',
+              style: const TextStyle(
+                fontSize: 6,
+                fontWeight: FontWeight.w700,
+                color: AppColors.accentSage,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -379,7 +670,7 @@ class Mushaf15LineSheet extends StatelessWidget {
           )
         : Border.all(color: borderColor, width: 1.4);
 
-    final innerFrameColor = AppColors.accentSage.withValues(alpha: 0.30);
+    final innerFrameColor = AppColors.accentGold.withValues(alpha: 0.42);
     final innerFrameOuter = BorderSide(color: innerFrameColor, width: 0.95);
     final innerFrameSpine = BorderSide(
       color: innerFrameColor.withValues(alpha: 0.18),
@@ -445,81 +736,115 @@ class Mushaf15LineSheet extends StatelessWidget {
                   child: Column(
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'الجزء ${page.juzNumber}',
-                            textDirection: TextDirection.rtl,
-                            style: AppTypography.quranStyle(
-                              fontSize: compactMode ? 11.5 : 13,
-                              color: isDark
-                                  ? AppColors.darkTextSecondary
-                                  : AppColors.lightTextSecondary,
+                          Expanded(
+                            child: Text(
+                              'الجزء ${page.juzNumber}',
+                              textDirection: TextDirection.rtl,
+                              style: AppTypography.quranStyle(
+                                fontSize: compactMode ? 11 : 12,
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.lightTextSecondary,
+                              ),
                             ),
                           ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: compactMode ? 6 : 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accentSage
-                                      .withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  compactMode
-                                      ? '${page.pageNumber}'
-                                      : '${page.pageNumber} • ${isRightPage ? "Kanan" : "Kiri"}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.accentSage,
-                                  ),
+                          Tooltip(
+                            message: 'Halaman ${page.pageNumber}',
+                            child: Container(
+                              width: compactMode ? 30 : 36,
+                              height: compactMode ? 30 : 36,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.accentGold
+                                    .withValues(alpha: 0.10),
+                                border: Border.all(
+                                  color: AppColors.accentGold
+                                      .withValues(alpha: 0.7),
                                 ),
                               ),
-                              if (fullScreen && onExitFullScreen != null) ...[
-                                const SizedBox(width: 5),
-                                Tooltip(
-                                  message: 'Keluar Layar Penuh',
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(8),
-                                    onTap: onExitFullScreen,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.accentSage
-                                            .withValues(alpha: 0.16),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Icon(
-                                        Icons.fullscreen_exit_rounded,
-                                        size: 16,
-                                        color: AppColors.accentSage,
-                                      ),
+                              child: Text(
+                                '${page.pageNumber}',
+                                style: TextStyle(
+                                  fontSize: compactMode ? 9 : 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.accentSage,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (!compactMode)
+                                  Text(
+                                    page.surahNameLatin,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.accentSage,
                                     ),
+                                  ),
+                                Text(
+                                  page.surahName,
+                                  textDirection: TextDirection.rtl,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.quranStyle(
+                                    fontSize: compactMode ? 10 : 12,
+                                    color: textColor,
                                   ),
                                 ),
                               ],
-                            ],
-                          ),
-                          Flexible(
-                            child: Text(
-                              page.surahName,
-                              textDirection: TextDirection.rtl,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.quranStyle(
-                                fontSize: compactMode ? 12 : 14,
-                                color: textColor,
-                              ),
                             ),
                           ),
+                          if (!compactMode) ...[
+                            const SizedBox(width: 2),
+                            IconButton(
+                              tooltip: 'Buka terjemah halaman',
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 32,
+                                height: 32,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: () => _showTranslations(context),
+                              icon: const Icon(
+                                Icons.translate_rounded,
+                                size: 18,
+                                color: AppColors.accentGold,
+                              ),
+                            ),
+                          ],
+                          if (fullScreen && onExitFullScreen != null)
+                            IconButton(
+                              tooltip: 'Keluar layar penuh',
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 30,
+                                height: 30,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: onExitFullScreen,
+                              icon: const Icon(
+                                Icons.fullscreen_exit_rounded,
+                                size: 17,
+                                color: AppColors.accentSage,
+                              ),
+                            ),
                         ],
                       ),
-                      Divider(height: 10, thickness: 0.9, color: borderColor),
+                      Divider(
+                        height: 10,
+                        thickness: 0.9,
+                        color: AppColors.accentGold.withValues(alpha: 0.65),
+                      ),
                       Expanded(
                         child: Container(
                           decoration: BoxDecoration(
@@ -586,6 +911,29 @@ class Mushaf15LineSheet extends StatelessWidget {
                                     line.text,
                                     showSifrMarks: showSifr,
                                   );
+                                  final markers = compactMode
+                                      ? const <RasulAyatMarker>[]
+                                      : line.rasulAyatList;
+                                  final visibleMarkerCount =
+                                      math.min(3, markers.length);
+                                  final markerRailWidth = markers.isEmpty
+                                      ? 0.0
+                                      : ((visibleMarkerCount * 18.0) +
+                                              (markers.length > 3 ? 18.0 : 0.0))
+                                          .toDouble();
+                                  final lineTextWidth = (usableWidth -
+                                          markerRailWidth -
+                                          (markers.isEmpty ? 0.0 : 4.0))
+                                      .clamp(60.0, usableWidth)
+                                      .toDouble();
+                                  final stripeColor = isDark
+                                      ? (i.isEven
+                                          ? AppColors.darkMushafRow
+                                          : AppColors.darkMushafRowAlternate)
+                                      : (i.isEven
+                                          ? AppColors.lightMushafRow
+                                          : AppColors
+                                              .lightMushafRowAlternate);
 
                                   return Expanded(
                                     child: GestureDetector(
@@ -611,30 +959,54 @@ class Mushaf15LineSheet extends StatelessWidget {
                                                   .withValues(alpha: 0.14)
                                               : line.isHeader
                                                   ? AppColors.accentSage
-                                                      .withValues(alpha: 0.09)
-                                                  : Colors.transparent,
+                                                      .withValues(alpha: 0.12)
+                                                  : line.isBismillah
+                                                      ? AppColors.accentGold
+                                                          .withValues(
+                                                              alpha: 0.08)
+                                                      : stripeColor,
                                           borderRadius:
                                               BorderRadius.circular(7),
                                           border: line.isHeader
                                               ? Border.all(
-                                                  color: AppColors.accentSage
-                                                      .withValues(alpha: 0.38),
+                                                  color: AppColors.accentGold
+                                                      .withValues(alpha: 0.64),
                                                   width: 0.9,
                                                 )
                                               : null,
                                         ),
-                                        child: _buildLineText(
-                                          line: line,
-                                          showSifr: showSifr,
-                                          displayLineText: displayLineText,
-                                          usableWidth: usableWidth,
-                                          baseFontSize: baseFontSize,
-                                          textColor: textColor,
-                                          isDimmed: isDimmed,
-                                          textScaler: textScaler,
-                                          isLastLineOfSurah: isLastLineOfSurah,
-                                          isShortSurahSection:
-                                              isShortSurahSection,
+                                        child: SizedBox(
+                                          width: usableWidth,
+                                          child: Row(
+                                            textDirection: TextDirection.ltr,
+                                            children: [
+                                              if (markers.isNotEmpty)
+                                                SizedBox(
+                                                  width: markerRailWidth,
+                                                  child:
+                                                      _buildRasulMarkerRail(
+                                                    markers,
+                                                  ),
+                                                ),
+                                              Expanded(
+                                                child: _buildLineText(
+                                                  line: line,
+                                                  showSifr: showSifr,
+                                                  displayLineText:
+                                                      displayLineText,
+                                                  usableWidth: lineTextWidth,
+                                                  baseFontSize: baseFontSize,
+                                                  textColor: textColor,
+                                                  isDimmed: isDimmed,
+                                                  textScaler: textScaler,
+                                                  isLastLineOfSurah:
+                                                      isLastLineOfSurah,
+                                                  isShortSurahSection:
+                                                      isShortSurahSection,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),

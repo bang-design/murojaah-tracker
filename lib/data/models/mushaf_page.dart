@@ -75,12 +75,14 @@ class MushafVerseAudio {
   final int ayah;
   final int surah;
   final String arabic;
+  final String translation;
   final String audioUrl;
 
   const MushafVerseAudio({
     required this.ayah,
     this.surah = 1,
     required this.arabic,
+    this.translation = '',
     required this.audioUrl,
   });
 
@@ -89,6 +91,7 @@ class MushafVerseAudio {
       ayah: json['ayah'] as int,
       surah: json['surah'] as int? ?? 1,
       arabic: json['arabic'] as String,
+      translation: json['translation'] as String? ?? '',
       audioUrl: json['audioUrl'] as String,
     );
   }
@@ -97,6 +100,7 @@ class MushafVerseAudio {
         'ayah': ayah,
         'surah': surah,
         'arabic': arabic,
+        'translation': translation,
         'audioUrl': audioUrl,
       };
 }
