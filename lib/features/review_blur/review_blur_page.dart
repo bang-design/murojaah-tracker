@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -29,7 +28,7 @@ class ReviewBlurPage extends StatefulWidget {
 class _ReviewBlurPageState extends State<ReviewBlurPage> {
   bool _isPeeking = false;
   bool _useCurtainMode = false;
-  double _blurLevel = 0.5;
+  double _opacityLevel = 0.2;
   int _sessionPeeks = 0;
 
   @override
@@ -81,7 +80,7 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                           Icon(
                             _useCurtainMode
                                 ? Icons.visibility_off_rounded
-                                : Icons.blur_on_rounded,
+                                : Icons.opacity_rounded,
                             size: 16,
                             color: AppColors.accentSage,
                           ),
@@ -89,7 +88,7 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                           Text(
                             _useCurtainMode
                                 ? 'Mode Tutup'
-                                : "Muroja'ah ${(_blurLevel * 100).round()}%",
+                                : "Muroja'ah ${(_opacityLevel * 100).round()}%",
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -109,11 +108,12 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                               enabledThumbRadius: 7),
                         ),
                         child: Slider(
-                          value: _blurLevel,
-                          min: 0.2,
+                          value: _opacityLevel,
+                          min: 0,
                           max: 1.0,
+                          label: '${(_opacityLevel * 100).round()}%',
                           activeColor: AppColors.accentSage,
-                          onChanged: (v) => setState(() => _blurLevel = v),
+                          onChanged: (v) => setState(() => _opacityLevel = v),
                         ),
                       ),
                     )
@@ -203,12 +203,19 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Mushaf15LineSheet(
-                            page: pageData,
-                            fullScreen: widget.fullScreen,
-                            onExitFullScreen: widget.onExitFullScreen,
-                            compactMode: true,
-                            connectSpine: true,
+                          Opacity(
+                            opacity: _isPeeking || _useCurtainMode
+                                ? 1.0
+                                : _opacityLevel,
+                            child: RepaintBoundary(
+                              child: Mushaf15LineSheet(
+                                page: pageData,
+                                fullScreen: widget.fullScreen,
+                                onExitFullScreen: widget.onExitFullScreen,
+                                compactMode: true,
+                                connectSpine: true,
+                              ),
+                            ),
                           ),
                           if (!_isPeeking)
                             if (_useCurtainMode)
@@ -248,20 +255,10 @@ class _ReviewBlurPageState extends State<ReviewBlurPage> {
                             else
                               Positioned.fill(
                                 top: widget.fullScreen ? 36 : 0,
-                                child: ClipRect(
-                                  child: BackdropFilter(
-                                    filter: ImageFilter.blur(
-                                      sigmaX: AppConstants.defaultBlurSigma *
-                                          (_blurLevel * 2),
-                                      sigmaY: AppConstants.defaultBlurSigma *
-                                          (_blurLevel * 2),
-                                    ),
-                                    child: Container(
-                                      color: (isDark
-                                              ? Colors.black
-                                              : Colors.white)
-                                          .withValues(alpha: 0.18),
-                                      alignment: Alignment.bottomCenter,
+                                child: IgnorePointer(
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: Padding(
                                       padding:
                                           const EdgeInsets.only(bottom: 12),
                                       child: widget.fullScreen
