@@ -38,25 +38,19 @@ jobs:
                 lib/features/dashboard/widgets/top_utility_bar.dart \
                 lib/features/stats/stats_bottom_sheet.dart
 
-      - name: 3. Siapkan Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'zulu'
-          java-version: '21'
-
-      - name: 4. Siapkan Flutter SDK Stable
+      - name: 3. Siapkan Flutter SDK Stable
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
           cache: true
 
-      - name: 5. Bangun 604 Halaman Asli Mushaf Madinah 15 Baris + Font KFGQPC & Plus Jakarta Sans
+      - name: 4. Bangun 604 Halaman Asli Mushaf Madinah 15 Baris + Font KFGQPC & Plus Jakarta Sans
         run: |
           if [ -f "scripts/build_madani_mushaf.py" ]; then
             python3 scripts/build_madani_mushaf.py
           fi
 
-      - name: 6. Generate folder native Android & iOS + Terapkan Ikon Aplikasi
+      - name: 5. Generate folder native Android & iOS + Terapkan Ikon Aplikasi
         run: |
           if [ ! -d "android" ] || [ ! -d "ios" ]; then
             flutter create --org com.murojaah.tracker --project-name murojaah_tracker --platforms=android,ios .
@@ -65,7 +59,7 @@ jobs:
             python3 scripts/apply_app_icons.py
           fi
 
-      - name: 7. Konfigurasi izin AndroidManifest (Internet, Audio & Lokasi GPS)
+      - name: 6. Konfigurasi izin AndroidManifest (Internet, Audio & Lokasi GPS)
         run: |
           python3 - << 'EOF'
           path = "android/app/src/main/AndroidManifest.xml"
@@ -84,17 +78,50 @@ jobs:
                   f.write(content)
           EOF
 
-      - name: 8. Unduh dependensi Flutter
+      - name: 7. Unduh dependensi Flutter
         run: flutter pub get
 
-      - name: 9. Jalankan verifikasi kode
+      - name: 8. Jalankan verifikasi kode
         run: flutter analyze --no-fatal-infos
 
-      - name: 10. Jalankan test Flutter
+      - name: 9. Jalankan test Flutter
         run: flutter test
 
+      - name: 10. Siapkan Java 21 dan cache Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/settings.gradle.kts
+            android/build.gradle.kts
+            android/app/build.gradle.kts
+            android/gradle/libs.versions.toml
+            .flutter-plugins-dependencies
+
       - name: 11. Build APK Release hemat kuota (arm64-v8a)
-        run: flutter build apk --release --split-per-abi
+        run: |
+          build_log="$(mktemp)"
+          trap 'rm -f "$build_log"' EXIT
+
+          for attempt in 1 2 3; do
+            echo "Build APK attempt ${attempt}/3"
+            if flutter build apk --release --split-per-abi 2>&1 | tee "$build_log"; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests|threw an error while downloading artifacts from the network' "$build_log"; then
+              echo "Build failed for a non-network error; skipping retries."
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle dependency download was rate-limited; retrying in ${delay}s"
+              sleep "$delay"
+            fi
+          done
+          exit 1
 
       - name: 12. Build App Bundle (.aab) jika diminta untuk Play Store
         if: github.event.inputs.build_aab == 'true'
