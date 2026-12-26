@@ -847,8 +847,7 @@ class _HomeHubPageState extends State<HomeHubPage> {
             ),
           ),
         ),
-      ),
-    );
+        );
       },
     );
   }
