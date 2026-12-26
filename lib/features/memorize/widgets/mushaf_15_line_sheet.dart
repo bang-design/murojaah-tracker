@@ -755,26 +755,54 @@ class Mushaf15LineSheet extends StatelessWidget {
                           Tooltip(
                             message: 'Halaman ${page.pageNumber}',
                             child: Container(
-                              width: compactMode ? 30 : 36,
-                              height: compactMode ? 30 : 36,
+                              width: compactMode ? 28 : 34,
+                              height: compactMode ? 22 : 30,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                shape: BoxShape.circle,
                                 color: AppColors.accentGold
-                                    .withValues(alpha: 0.10),
+                                    .withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(7),
                                 border: Border.all(
                                   color: AppColors.accentGold
-                                      .withValues(alpha: 0.7),
+                                      .withValues(alpha: 0.52),
+                                  width: 0.8,
                                 ),
                               ),
-                              child: Text(
-                                '${page.pageNumber}',
-                                style: TextStyle(
-                                  fontSize: compactMode ? 9 : 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.accentSage,
-                                ),
-                              ),
+                              child: compactMode
+                                  ? Text(
+                                      '${page.pageNumber}',
+                                      style: const TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.accentSage,
+                                      ),
+                                    )
+                                  : Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const Text(
+                                          'HAL',
+                                          style: TextStyle(
+                                            fontSize: 6,
+                                            height: 1,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.7,
+                                            color: AppColors.accentGold,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${page.pageNumber}',
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            height: 1,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.accentSage,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                             ),
                           ),
                           const SizedBox(width: 8),
