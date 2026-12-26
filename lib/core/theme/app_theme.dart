@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color lightBackground = Color(0xFFFAF8F5);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightPaperBorder = Color(0xFFE6E0D6);
-  static const Color lightTextPrimary = Color(0xFF18181B);
-  static const Color lightTextSecondary = Color(0xFF6E6D68);
+  static const Color lightBackground = Color(0xFFF6F4ED);
+  static const Color lightSurface = Color(0xFFFFFEFA);
+  static const Color lightPaperBorder = Color(0xFFE2DED2);
+  static const Color lightTextPrimary = Color(0xFF1E2C24);
+  static const Color lightTextSecondary = Color(0xFF657168);
 
-  static const Color darkBackground = Color(0xFF0D0D0F);
-  static const Color darkSurface = Color(0xFF16161A);
-  static const Color darkPaperBorder = Color(0xFF27272D);
-  static const Color darkTextPrimary = Color(0xFFF4F3EF);
-  static const Color darkTextSecondary = Color(0xFF9A9890);
+  static const Color darkBackground = Color(0xFF111A15);
+  static const Color darkSurface = Color(0xFF1A261F);
+  static const Color darkPaperBorder = Color(0xFF2C3B31);
+  static const Color darkTextPrimary = Color(0xFFF1F0E8);
+  static const Color darkTextSecondary = Color(0xFFB0B9AF);
 
   static const Color accentSage = Color(0xFF2E6F5E);
-  static const Color accentSageLight = Color(0xFFE6F0ED);
-  static const Color accentGold = Color(0xFFB88A44);
+  static const Color accentSageLight = Color(0xFFE4EEE7);
+  static const Color accentGold = Color(0xFFAA7D39);
 
   static const Color statusMutqin = Color(0xFF2E7D5B);
   static const Color statusReview = Color(0xFFC2852C);
@@ -59,12 +59,75 @@ class AppTheme {
         surface: AppColors.lightSurface,
         onSurface: AppColors.lightTextPrimary,
       ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.lightPaperBorder,
+        thickness: 1,
+        space: 1,
+      ),
       cardTheme: CardThemeData(
         color: AppColors.lightSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: AppColors.lightPaperBorder),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 74,
+        backgroundColor: AppColors.lightSurface,
+        elevation: 0,
+        indicatorColor: AppColors.accentSageLight,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: AppTypography.uiFont,
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.lightTextPrimary
+                : AppColors.lightTextSecondary,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AppColors.lightPaperBorder),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.lightSurface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.lightPaperBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.lightPaperBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide:
+              const BorderSide(color: AppColors.accentSage, width: 1.5),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.lightSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
         ),
       ),
       appBarTheme: const AppBarTheme(
@@ -94,12 +157,75 @@ class AppTheme {
         surface: AppColors.darkSurface,
         onSurface: AppColors.darkTextPrimary,
       ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.darkPaperBorder,
+        thickness: 1,
+        space: 1,
+      ),
       cardTheme: CardThemeData(
         color: AppColors.darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: AppColors.darkPaperBorder),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 74,
+        backgroundColor: AppColors.darkSurface,
+        elevation: 0,
+        indicatorColor: AppColors.accentSage.withValues(alpha: 0.26),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: AppTypography.uiFont,
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.darkTextPrimary
+                : AppColors.darkTextSecondary,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AppColors.darkPaperBorder),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.darkSurface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.darkPaperBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.darkPaperBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide:
+              const BorderSide(color: AppColors.accentSage, width: 1.5),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.darkSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
         ),
       ),
       appBarTheme: const AppBarTheme(

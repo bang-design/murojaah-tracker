@@ -106,11 +106,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final pages = <Widget>[
       HomeHubPage(
         isActive: _selectedIndex == 0,
-        onOpenTab: (idx) {
-          HapticHelper.lightTap();
-          _setFullScreen(false);
-          setState(() => _selectedIndex = idx);
-        },
         onOpenTabWithPage: (idx, page) {
           HapticHelper.lightTap();
           _updatePage(page);
@@ -140,9 +135,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final showTopOverlay = !isHomeTab && !isFullScreenActive;
 
     return Scaffold(
+      bottomNavigationBar: isFullScreenActive
+          ? null
+          : SafeArea(
+              top: false,
+              child: DashboardNavigationBar(
+                selectedIndex: _selectedIndex,
+                onDestinationSelected: (index) {
+                  HapticHelper.lightTap();
+                  _setFullScreen(false);
+                  setState(() => _selectedIndex = index);
+                },
+              ),
+            ),
       body: SafeArea(
         top: !isFullScreenActive && !isHomeTab,
-        bottom: !isFullScreenActive && !isHomeTab,
+        bottom: false,
         child: Stack(
           children: [
             IndexedStack(
@@ -262,80 +270,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
 
-            // Floating Bottom Navigation Pill (4 Tab: Beranda, Hafalan, Audio, Muroja'ah)
-            if (!isFullScreenActive)
-              Positioned(
-                bottom:
-                    isHomeTab ? MediaQuery.paddingOf(context).bottom + 14 : 14,
-                left: 16,
-                right: 16,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: (isDark
-                            ? AppColors.darkSurface
-                            : AppColors.lightSurface)
-                        .withValues(alpha: 0.96),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(
-                      color: isDark
-                          ? AppColors.darkPaperBorder
-                          : AppColors.lightPaperBorder,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black
-                            .withValues(alpha: isDark ? 0.38 : 0.08),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      DashboardNavItem(
-                        icon: Icons.home_rounded,
-                        label: 'Beranda',
-                        selected: _selectedIndex == 0,
-                        onTap: () {
-                          HapticHelper.lightTap();
-                          _setFullScreen(false);
-                          setState(() => _selectedIndex = 0);
-                        },
-                      ),
-                      DashboardNavItem(
-                        icon: Icons.auto_stories_rounded,
-                        label: 'Hafalan',
-                        selected: _selectedIndex == 1,
-                        onTap: () {
-                          HapticHelper.lightTap();
-                          setState(() => _selectedIndex = 1);
-                        },
-                      ),
-                      DashboardNavItem(
-                        icon: Icons.headphones_rounded,
-                        label: 'Audio',
-                        selected: _selectedIndex == 2,
-                        onTap: () {
-                          HapticHelper.lightTap();
-                          _setFullScreen(false);
-                          setState(() => _selectedIndex = 2);
-                        },
-                      ),
-                      DashboardNavItem(
-                        icon: Icons.blur_on_rounded,
-                        label: "Muroja'ah",
-                        selected: _selectedIndex == 3,
-                        onTap: () {
-                          HapticHelper.lightTap();
-                          setState(() => _selectedIndex = 3);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -343,103 +277,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-class DashboardNavItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+class DashboardNavigationBar extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
 
-  const DashboardNavItem({
+  const DashboardNavigationBar({
     super.key,
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
+    required this.selectedIndex,
+    required this.onDestinationSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 88;
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          final foregroundColor = selected
-              ? Colors.white
-              : isDark
-                  ? AppColors.darkTextSecondary
-                  : AppColors.lightTextSecondary;
-          final radius = BorderRadius.circular(24);
-
-          return Semantics(
-            button: true,
-            selected: selected,
-            label: label,
-            onTap: onTap,
-            child: ExcludeSemantics(
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: radius,
-                child: InkWell(
-                  borderRadius: radius,
-                  onTap: onTap,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: EdgeInsets.symmetric(
-                      vertical: compact ? 6 : 10,
-                      horizontal: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? AppColors.accentSage : Colors.transparent,
-                      borderRadius: radius,
-                    ),
-                    child: compact
-                        ? Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(icon, size: 17, color: foregroundColor),
-                              const SizedBox(height: 2),
-                              Text(
-                                label,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: foregroundColor,
-                                ),
-                              ),
-                            ],
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(icon, size: 17, color: foregroundColor),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: foregroundColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+    return NavigationBar(
+      selectedIndex: selectedIndex,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      onDestinationSelected: onDestinationSelected,
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: 'Beranda',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.auto_stories_outlined),
+          selectedIcon: Icon(Icons.auto_stories_rounded),
+          label: 'Hafalan',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.headphones_outlined),
+          selectedIcon: Icon(Icons.headphones_rounded),
+          label: 'Audio',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.blur_on_rounded),
+          selectedIcon: Icon(Icons.blur_on_rounded),
+          label: "Muroja'ah",
+        ),
+      ],
     );
   }
 }

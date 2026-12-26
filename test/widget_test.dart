@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:murojaah_tracker/core/constants/app_constants.dart';
+import 'package:murojaah_tracker/core/theme/app_theme.dart';
 import 'package:murojaah_tracker/core/utils/prayer_time_calculator.dart';
 import 'package:murojaah_tracker/features/dashboard/dashboard_screen.dart';
 
@@ -24,49 +25,44 @@ void main() {
     expect(schedule.maghrib.isBefore(schedule.isha), isTrue);
   });
 
-  testWidgets('compact dashboard navigation stays readable and tappable',
+  testWidgets('dashboard navigation fits a phone and selects each tab',
       (tester) async {
-    var tapped = false;
+    var selectedIndex = 0;
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.lightTheme,
         home: Scaffold(
-          body: Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: 68,
-              child: Row(
-                children: [
-                  DashboardNavItem(
-                    icon: Icons.blur_on_rounded,
-                    label: "Muroja'ah",
-                    selected: true,
-                    onTap: () => tapped = true,
-                  ),
-                ],
-              ),
-            ),
+          bottomNavigationBar: DashboardNavigationBar(
+            selectedIndex: 0,
+            onDestinationSelected: (index) => selectedIndex = index,
           ),
+          body: const SizedBox.expand(),
         ),
       ),
     );
 
     expect(tester.takeException(), isNull);
+    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Hafalan'), findsOneWidget);
+    expect(find.text('Audio'), findsOneWidget);
     expect(find.text("Muroja'ah"), findsOneWidget);
-    expect(find.byType(Column), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(DashboardNavItem)).height,
-      greaterThanOrEqualTo(48),
-    );
+    expect(tester.getSize(find.byType(NavigationBar)).width, 320);
 
     final semantics = tester.ensureSemantics();
-    final navNode = tester.getSemantics(find.bySemanticsLabel("Muroja'ah"));
-    final navFlags = navNode.getSemanticsData().flagsCollection;
-    expect(navFlags.isButton, isTrue);
-    expect(navFlags.isSelected, Tristate.isTrue);
+    final selectedNode = tester.getSemantics(find.bySemanticsLabel('Beranda'));
+    expect(
+      selectedNode.getSemanticsData().flagsCollection.isSelected,
+      Tristate.isTrue,
+    );
     semantics.dispose();
 
-    await tester.tap(find.text("Muroja'ah"));
-    expect(tapped, isTrue);
+    await tester.tap(find.text('Audio'));
+    expect(selectedIndex, 2);
+    expect(tester.takeException(), isNull);
   });
 }
