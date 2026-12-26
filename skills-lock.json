@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "skills": {
+    "antislop": {
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github",
+      "skillPath": "skills/antislop/SKILL.md",
+      "computedHash": "7b00b1ffbe7fb843c3b9917782fd58fbad62f42d9378b76f361722e06f9d34ea"
+    },
+    "antislop-code": {
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github",
+      "skillPath": "skills/antislop-code/SKILL.md",
+      "computedHash": "16849323d6c64fe0729f3479831ac89be4f370870927245bf62e32b781b1d696"
+    },
+    "antislop-copywriting": {
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github",
+      "skillPath": "skills/antislop-copywriting/SKILL.md",
+      "computedHash": "d4fddcaf6879ad5a1e50da4a9e9c7f45a57093a7e37060e4682c5df447a625d6"
+    },
+    "antislop-human": {
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github",
+      "skillPath": "skills/antislop-human/SKILL.md",
+      "computedHash": "77a8fffbff4c8371285a74f1e058ccc81d766c24cf37425268a49b6a84c3ef36"
+    },
+    "antislop-layoutmobile": {
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github",
+      "skillPath": "skills/antislop-layoutmobile/SKILL.md",
+      "computedHash": "d04b8214794c880f80ec575714448c3e8a6e27505cd9df166d964d52c3c6c454"
+    },
+    "antislop-pixel": {
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github",
+      "skillPath": "skills/antislop-pixel/SKILL.md",
+      "computedHash": "60f0eeccaf9d3db93a726466da9e7ff6a98cd879560f8c61dc04a2d555d98f71"
+    },
+    "antislop-ui": {
+      "source": "miqdadbadjuber/anti-slop",
+      "sourceType": "github",
+      "skillPath": "skills/antislop-ui/SKILL.md",
+      "computedHash": "d60c981fef26ff8bc5a7fe79ff774073bc20556d057dd6e45c3ac78b4e0679cd"
+    },
+    "production-readiness-checklist": {
+      "source": "diegosouzapw/awesome-omni-skill",
+      "sourceType": "github",
+      "skillPath": "skills/backend/production-readiness-checklist/SKILL.md",
+      "computedHash": "4fe473c4f9444cd1c959f1c27c3f896277c99dddaba1b1ea27c0027a5a9d45e2"
+    },
+    "review-and-refactor": {
+      "source": "github/awesome-copilot",
+      "sourceType": "github",
+      "skillPath": "skills/review-and-refactor/SKILL.md",
+      "computedHash": "9236d06a1500089ddb46975b866e9a63478e502afe7095b1980c618678a7c7fe"
+    }
+  }
+}

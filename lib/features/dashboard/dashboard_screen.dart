@@ -294,7 +294,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   child: Row(
                     children: [
-                      _NavPillItem(
+                      DashboardNavItem(
                         icon: Icons.home_rounded,
                         label: 'Beranda',
                         selected: _selectedIndex == 0,
@@ -304,7 +304,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           setState(() => _selectedIndex = 0);
                         },
                       ),
-                      _NavPillItem(
+                      DashboardNavItem(
                         icon: Icons.auto_stories_rounded,
                         label: 'Hafalan',
                         selected: _selectedIndex == 1,
@@ -313,7 +313,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           setState(() => _selectedIndex = 1);
                         },
                       ),
-                      _NavPillItem(
+                      DashboardNavItem(
                         icon: Icons.headphones_rounded,
                         label: 'Audio',
                         selected: _selectedIndex == 2,
@@ -323,7 +323,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           setState(() => _selectedIndex = 2);
                         },
                       ),
-                      _NavPillItem(
+                      DashboardNavItem(
                         icon: Icons.blur_on_rounded,
                         label: "Muroja'ah",
                         selected: _selectedIndex == 3,
@@ -343,13 +343,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-class _NavPillItem extends StatelessWidget {
+class DashboardNavItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
-  const _NavPillItem({
+  const DashboardNavItem({
+    super.key,
     required this.icon,
     required this.label,
     required this.selected,
@@ -359,39 +360,85 @@ class _NavPillItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.accentSage : Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 17,
-                color: selected ? Colors.white : Colors.grey,
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : Colors.grey,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 88;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final foregroundColor = selected
+              ? Colors.white
+              : isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.lightTextSecondary;
+          final radius = BorderRadius.circular(24);
+
+          return Semantics(
+            button: true,
+            selected: selected,
+            label: label,
+            onTap: onTap,
+            child: ExcludeSemantics(
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: radius,
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: onTap,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: EdgeInsets.symmetric(
+                      vertical: compact ? 6 : 10,
+                      horizontal: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.accentSage : Colors.transparent,
+                      borderRadius: radius,
+                    ),
+                    child: compact
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icon, size: 17, color: foregroundColor),
+                              const SizedBox(height: 2),
+                              Text(
+                                label,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: foregroundColor,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(icon, size: 17, color: foregroundColor),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: foregroundColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

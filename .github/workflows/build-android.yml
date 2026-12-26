@@ -1,6 +1,9 @@
 name: Build Android APK & Play Store AAB
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       build_aab:
@@ -40,7 +43,7 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '21'
-          
+
       - name: 4. Siapkan Flutter SDK Stable
         uses: subosito/flutter-action@v2
         with:
@@ -87,21 +90,24 @@ jobs:
       - name: 9. Jalankan verifikasi kode
         run: flutter analyze --no-fatal-infos
 
-      - name: 10. Build APK Release hemat kuota (arm64-v8a)
+      - name: 10. Jalankan test Flutter
+        run: flutter test
+
+      - name: 11. Build APK Release hemat kuota (arm64-v8a)
         run: flutter build apk --release --split-per-abi
 
-      - name: 11. Build App Bundle (.aab) jika diminta untuk Play Store
+      - name: 12. Build App Bundle (.aab) jika diminta untuk Play Store
         if: github.event.inputs.build_aab == 'true'
         run: flutter build appbundle --release
 
-      - name: 12. Simpan APK siap unduh
+      - name: 13. Simpan APK siap unduh
         uses: actions/upload-artifact@v4
         with:
           name: murojaah-tracker-v2-android-arm64
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           retention-days: 14
 
-      - name: 13. Simpan AAB Play Store (jika dibuat)
+      - name: 14. Simpan AAB Play Store (jika dibuat)
         if: github.event.inputs.build_aab == 'true'
         uses: actions/upload-artifact@v4
         with:
