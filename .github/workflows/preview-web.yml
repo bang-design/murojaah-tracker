@@ -8,6 +8,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages-${{ github.ref }}"
+  cancel-in-progress: true
+
 jobs:
   build-and-deploy-web:
     runs-on: ubuntu-latest
@@ -53,6 +57,9 @@ jobs:
           REPO_NAME=$(echo "${{ github.repository }}" | cut -d'/' -f2)
           flutter pub get
           flutter build web --release --base-href "/$REPO_NAME/"
+
+      - name: Konfigurasi GitHub Pages
+        uses: actions/configure-pages@v5
 
       - name: Upload artefak GitHub Pages
         uses: actions/upload-pages-artifact@v3
